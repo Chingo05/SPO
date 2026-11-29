@@ -1,12 +1,22 @@
 <!DOCTYPE html>
-<html lang="ru" class="dark"><head>
+<html lang="ru" class="dark">
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>СПО • Системное программное обеспечение (3 курс)</title>
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('spo_portal_theme');
+                if (savedTheme === 'light') {
+                    document.documentElement.classList.remove('dark');
+                } else {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <style>
-        /* =====================================================================
-           1. ДИЗАЙН-ТОКЕНЫ И ТЕМЫ (ТЕХНОЛОГИЧНЫЙ СТИЛЬ СПО, БЕЗ CDN)
-           ===================================================================== */
         :root {
             --bg-body: #f8fafc;
             --bg-card: #ffffff;
@@ -28,7 +38,7 @@
             --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
             --shadow-hover: 0 12px 28px rgba(2, 132, 199, 0.16);
             --radius: 16px;
-            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         }
 
         html.dark {
@@ -55,7 +65,7 @@
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-        button, input, select, textarea, pre, code, kbd, samp { font-family: inherit; }
+        button, input, select, textarea { font-family: inherit; }
         :focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
         body {
             font-family: var(--font-sans);
@@ -84,9 +94,6 @@
             flex-shrink: 0;
         }
 
-        /* =====================================================================
-           2. ШАПКА (STICKY НА ПК, STATIC НА МОБИЛЬНЫХ <= 768PX)
-           ===================================================================== */
         #main-header {
             position: sticky;
             top: 0;
@@ -98,7 +105,7 @@
         }
 
         .header-inner {
-            padding: 14px 0;
+            padding: 14px 16px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -125,10 +132,7 @@
             box-shadow: 0 6px 16px rgba(2, 132, 199, 0.28);
         }
 
-        .brand-text {
-            min-width: 0;
-        }
-
+        .brand-text { min-width: 0; }
         .brand-kicker {
             font-size: 0.75rem;
             font-weight: 800;
@@ -136,7 +140,6 @@
             letter-spacing: 0.06em;
             color: var(--teal-text);
         }
-
         .brand-title {
             font-size: 1.12rem;
             font-weight: 800;
@@ -165,11 +168,9 @@
             border: 1px solid transparent;
             cursor: pointer;
             transition: 0.15s ease;
-            font-family: var(--font-sans);
             color: var(--text-main);
             background: var(--bg-subtle);
             user-select: none;
-            white-space: normal;
         }
         .btn:active { transform: scale(0.97); }
         .btn-primary {
@@ -184,12 +185,7 @@
             color: var(--text-main);
         }
         .btn-outline:hover { border-color: var(--accent); }
-        .btn-icon {
-            width: 42px;
-            height: 42px;
-            padding: 0;
-            font-size: 1.0625rem;
-        }
+        .btn-icon { width: 42px; height: 42px; padding: 0; font-size: 1.0625rem; }
 
         .lang-switch {
             display: inline-flex;
@@ -213,44 +209,23 @@
             cursor: pointer;
             transition: 0.15s ease;
         }
-        .lang-btn.active {
-            background: var(--accent);
-            color: #ffffff;
-        }
+        .lang-btn.active { background: var(--accent); color: #ffffff; }
 
         @media (max-width: 768px) {
-            #main-header {
-                position: static !important;
-            }
+            #main-header { position: static !important; }
             .header-inner {
                 flex-direction: column;
                 align-items: stretch;
                 gap: 12px;
-                padding: 12px 0;
+                padding: 12px 14px;
             }
-            .brand-logo {
-                width: 40px;
-                height: 40px;
-            }
-            .brand-title {
-                font-size: 1.02rem;
-            }
-            .header-controls {
-                width: 100%;
-                justify-content: space-between;
-            }
-            .header-controls .btn-download {
-                flex: 1;
-            }
+            .brand-logo { width: 40px; height: 40px; }
+            .brand-title { font-size: 1.02rem; }
+            .header-controls { width: 100%; justify-content: space-between; }
+            .header-controls .btn-download { flex: 1; }
         }
 
-        /* =====================================================================
-           3. HERO И СЕТКА КАРТОЧЕК ЛАБОРАТОРНЫХ СПО
-           ===================================================================== */
-        main {
-            flex: 1;
-            padding: 28px 0 56px;
-        }
+        main { flex: 1; padding: 28px 16px 56px; }
 
         .hero {
             padding: 28px 24px;
@@ -282,11 +257,7 @@
             margin-bottom: 10px;
         }
 
-        .hero p {
-            font-size: 0.96rem;
-            color: var(--text-muted);
-            max-width: 740px;
-        }
+        .hero p { font-size: 0.96rem; color: var(--text-muted); max-width: 740px; }
 
         .hero-note {
             margin-top: 14px;
@@ -383,16 +354,9 @@
             margin-bottom: 8px;
         }
 
-        .lab-card p {
-            font-size: 0.88rem;
-            color: var(--text-muted);
-            line-height: 1.55;
-        }
+        .lab-card p { font-size: 0.88rem; color: var(--text-muted); line-height: 1.55; }
 
-        article.lab-card .card-cta {
-            background: var(--bg-subtle);
-            color: var(--text-muted);
-        }
+        article.lab-card .card-cta { background: var(--bg-subtle); color: var(--text-muted); }
 
         .card-cta {
             margin-top: 6px;
@@ -410,14 +374,8 @@
             transition: background 0.15s ease, color 0.15s ease;
         }
 
-        a.lab-card:hover .card-cta {
-            background: var(--accent);
-            color: #ffffff;
-        }
+        a.lab-card:hover .card-cta { background: var(--accent); color: #ffffff; }
 
-        /* =====================================================================
-           4. ФУТЕР И TOAST
-           ===================================================================== */
         footer {
             border-top: 1px solid var(--border);
             padding: 20px 16px;
@@ -451,20 +409,12 @@
             pointer-events: none;
             max-width: 90vw;
         }
-        #toast.show {
-            transform: translateY(0);
-            opacity: 1;
-        }
-
-        .container.header-inner { padding-inline: clamp(0.875rem, 2vw, 1.5rem); }
-        main.container { padding-block: clamp(1rem, 2vw, 1.75rem) 3rem; }
+        #toast.show { transform: translateY(0); opacity: 1; }
     </style>
 </head>
 <body>
-
     <div id="toast" role="status" aria-live="polite">Готово!</div>
 
-    <!-- Шапка портала -->
     <header id="main-header">
         <div class="container header-inner">
             <div class="brand">
@@ -501,7 +451,6 @@
         </div>
     </header>
 
-    <!-- Основной контент -->
     <main class="container">
         <section class="hero">
             <div class="hero-badge">
@@ -524,13 +473,13 @@
         <div class="section-heading" data-ru="Лабораторные работы" data-kz="Зертханалық жұмыстар">Лабораторные работы</div>
 
         <section class="cards-grid" aria-label="Список лабораторных работ по СПО">
-            <!-- Карточка 1: Пары 3–4 (неактивная) -->
+            <!-- Пары 3-4 -->
             <article class="lab-card">
                 <div>
                     <div class="card-top">
                         <span class="pair-badge" data-ru="Пары 3–4" data-kz="3–4 жұптар">Пары 3–4</span>
                         <span class="card-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                                 <polyline points="2 17 12 22 22 17"></polyline>
                                 <polyline points="2 12 12 17 22 12"></polyline>
@@ -543,13 +492,13 @@
                 <span class="card-cta" data-ru="Пока недоступна" data-kz="Әзірге қолжетімсіз">Пока недоступна</span>
             </article>
 
-            <!-- Карточка 2: Пары 5–6 -->
-            <a href="spo_lab_5_6.html" class="lab-card" target="_blank" rel="noopener noreferrer">
+            <!-- Пары 5-6 -->
+            <a href="spo_lab_5_6.html" target="_self" class="lab-card">
                 <div>
                     <div class="card-top">
                         <span class="pair-badge" data-ru="Пары 5–6" data-kz="5–6 жұптар">Пары 5–6</span>
                         <span class="card-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="4" y="4" width="16" height="16" rx="2"></rect>
                                 <rect x="9" y="9" width="6" height="6"></rect>
                                 <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
@@ -562,13 +511,13 @@
                 <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
             </a>
 
-            <!-- Карточка 3: Пары 7–8 -->
-            <a href="spo_lab_7_8.html" class="lab-card" target="_blank" rel="noopener noreferrer">
+            <!-- Пары 7-8 -->
+            <a href="spo_lab_7_8.html" target="_self" class="lab-card">
                 <div>
                     <div class="card-top">
                         <span class="pair-badge" data-ru="Пары 7–8" data-kz="7–8 жұптар">Пары 7–8</span>
                         <span class="card-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
                             </svg>
                         </span>
@@ -579,47 +528,46 @@
                 <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
             </a>
 
-            <!-- Карточка 4: Пары 9–10 -->
-            <a href="spo_lab_9_10.html" class="lab-card" target="_blank" rel="noopener noreferrer">
+            <!-- Пары 9-10 -->
+            <a href="spo_lab_9_10.html" target="_self" class="lab-card">
                 <div>
                     <div class="card-top">
                         <span class="pair-badge" data-ru="Пары 9–10" data-kz="9–10 жұптар">Пары 9–10</span>
                         <span class="card-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <circle cx="12" cy="12" r="3"></circle>
-                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                             </svg>
                         </span>
                     </div>
                     <h3 data-ru="Диспетчер устройств, драйверы и анатомия процессов" data-kz="Құрылғылар диспетчері, драйверлер және процестер анатомиясы">Диспетчер устройств, драйверы и анатомия процессов</h3>
-                    <p data-ru="Диагностика кодов ошибок (Код 10, 28, 43), откат и резервное копирование драйверов (pnputil), вытесняющая многозадачность и дерево процессов в Process Explorer." data-kz="Қате кодтарын (10, 28, 43) диагностикалау, драйверлерді кері қайтару және резервтеу (pnputil), ығыстырушы көпміндеттілік және Process Explorer.">Диагностика кодов ошибок (Код 10, 28, 43), откат и резервное копирование драйверов (pnputil), вытесняющая многозадачность и дерево процессов в Process Explorer.</p>
+                    <p data-ru="Диагностика кодов 10, 28, 43, откат и бэкап драйверов (pnputil), кванты ЦП, потоки и дерево PID в Process Explorer." data-kz="10, 28, 43 кодтарын диагностикалау, драйверлерді кері қайтару (pnputil), ЦП кванттары және Process Explorer-дегі PID ағашы.">Диагностика кодов 10, 28, 43, откат и бэкап драйверов (pnputil), кванты ЦП, потоки и дерево PID в Process Explorer.</p>
                 </div>
                 <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
             </a>
 
-            <!-- Карточка 5: Пары 11–12 -->
-            <a href="spo_lab_11_12.html" class="lab-card" target="_blank" rel="noopener noreferrer">
+            <!-- Пары 11-12 -->
+            <a href="spo_lab_11_12.html" target="_self" class="lab-card">
                 <div>
                     <div class="card-top">
                         <span class="pair-badge" data-ru="Пары 11–12" data-kz="11–12 жұптар">Пары 11–12</span>
                         <span class="card-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                                <path d="M6 10h2.5l1.5-3 2 6 1.5-3H18"></path>
                                 <line x1="8" y1="21" x2="16" y2="21"></line>
                                 <line x1="12" y1="17" x2="12" y2="21"></line>
+                                <polyline points="6 10 9 10 11 7 13 13 15 10 18 10"></polyline>
                             </svg>
                         </span>
                     </div>
-                    <h3 data-ru="Диспетчер задач, Монитор ресурсов (resmon) и perfmon" data-kz="Тапсырмалар диспетчері, Ресурстар мониторы (resmon) және perfmon">Диспетчер задач, Монитор ресурсов (resmon) и perfmon</h3>
-                    <p data-ru="Поиск утечек памяти и скрытых майнеров, анализ цепочки ожидания, разблокировка файлов через Associated Handles и сборщик данных perfmon." data-kz="Жады ағуы мен жасырын майнерлерді іздеу, күту тізбегін талдау, Associated Handles арқылы файлды босату және perfmon деректер жинағышы.">Поиск утечек памяти и скрытых майнеров, анализ цепочки ожидания, разблокировка файлов через Associated Handles и сборщик данных perfmon.</p>
+                    <h3 data-ru="Расследования в Диспетчере задач, resmon и perfmon" data-kz="Тапсырмалар диспетчеріндегі тексерулер, resmon және perfmon">Расследования в Диспетчере задач, resmon и perfmon</h3>
+                    <p data-ru="Поиск скрытого майнера и утечек ОЗУ, Wait Chain, разблокировка файлов через Associated Handles и сборщик данных perfmon." data-kz="Жасырын майнер мен ЖЖҚ ағып кетуін табу, Wait Chain, Associated Handles арқылы файлды босату және perfmon деректер жинағышы.">Поиск скрытого майнера и утечек ОЗУ, Wait Chain, разблокировка файлов через Associated Handles и сборщик данных perfmon.</p>
                 </div>
                 <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
             </a>
         </section>
     </main>
 
-    <!-- Футер -->
     <footer>
         <div class="container">
             <div data-ru="Дисциплина «Системное программное обеспечение» • 3 курс • RU / KZ" data-kz="«Жүйелік программалық қамтамасыз ету» пәні • 3-курс • RU / KZ">Дисциплина «Системное программное обеспечение» • 3 курс • RU / KZ</div>
@@ -666,7 +614,7 @@
 
         function downloadIndexHtml() {
             const clone = document.documentElement.cloneNode(true);
-            clone.querySelectorAll('[data-bard-client-injected="true"]').forEach(function (el) {
+            clone.querySelectorAll('[data-bard-client-injected]').forEach(function (el) {
                 el.remove();
             });
             const htmlContent = '<!DOCTYPE html>\n' + clone.outerHTML;
@@ -683,17 +631,16 @@
         }
 
         (function init() {
-            let theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-            let lang = document.documentElement.lang === 'kk' ? 'kz' : 'ru';
+            let theme = 'dark';
+            let lang = 'ru';
             try {
-                theme = localStorage.getItem('spo_portal_theme') || theme;
-                lang = localStorage.getItem('spo_portal_lang') || lang;
+                theme = localStorage.getItem('spo_portal_theme') || 'dark';
+                lang = localStorage.getItem('spo_portal_lang') || 'ru';
             } catch (e) {}
             document.documentElement.classList.toggle('dark', theme === 'dark');
             document.getElementById('theme-btn').textContent = theme === 'dark' ? '☀️' : '🌙';
             setLanguage(lang);
         })();
     </script>
-
-
-</body></html>
+</body>
+</html>
