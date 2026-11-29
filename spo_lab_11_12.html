@@ -1,0 +1,3719 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>СПО • Лабораторная 11–12: Диспетчер задач, resmon и perfmon</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & THEME VARIABLES (EMERALD-TEAL & CRISP BLUE)
+       ========================================================================== */
+    :root {
+      --bg-body: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-surface-alt: #f1f5f9;
+      --bg-code: #0f172a;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-code: #e2e8f0;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-soft: rgba(13, 148, 136, 0.12);
+      --secondary: #0284c7;
+      --secondary-soft: rgba(2, 132, 199, 0.12);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.14);
+
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #0f172a;
+      --bg-code: #020617;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-code: #e2e8f0;
+      --border: #334155;
+      --border-soft: #273549;
+
+      --primary: #14b8a6;
+      --primary-hover: #2dd4bf;
+      --primary-soft: rgba(20, 184, 166, 0.18);
+      --secondary: #38bdf8;
+      --secondary-soft: rgba(56, 189, 248, 0.18);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.18);
+
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.18);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.18);
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    h1, h2, h3, h4 {
+      margin: 0 0 0.65rem 0;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+
+    p { margin: 0 0 0.85rem 0; }
+    ul, ol { margin: 0 0 1rem 0; padding-left: 1.35rem; }
+    li { margin-bottom: 0.35rem; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--primary-soft);
+      color: var(--primary);
+      padding: 0.12em 0.4em;
+      border-radius: 5px;
+      word-break: break-word;
+    }
+
+    /* ==========================================================================
+       3. HEADER & NAVIGATION (STICKY ON DESKTOP, NON-STICKY ON <= 768PX)
+       ========================================================================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 16px 0 16px;
+    }
+
+    .header-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .header-badges, .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .btn:active, .btn-link:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+
+    .btn-sm {
+      min-height: 42px;
+      padding: 0 12px;
+      font-size: 0.84rem;
+    }
+
+    .btn-back {
+      background: var(--secondary-soft);
+      border-color: rgba(2, 132, 199, 0.35);
+      color: var(--secondary);
+    }
+    .btn-back:hover {
+      background: var(--secondary);
+      color: #ffffff;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-color: transparent;
+      color: #ffffff;
+    }
+    .btn-primary:hover { filter: brightness(1.07); }
+
+    .btn-outline-primary {
+      background: var(--primary-soft);
+      border-color: rgba(13, 148, 136, 0.35);
+      color: var(--primary);
+    }
+    .btn-outline-primary:hover {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: rgba(220, 38, 38, 0.35);
+      color: var(--danger);
+    }
+    .btn-danger:hover {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-warning {
+      background: var(--warning-soft);
+      border-color: rgba(217, 119, 6, 0.35);
+      color: var(--warning);
+    }
+    .btn-warning:hover {
+      background: var(--warning);
+      color: #ffffff;
+    }
+
+    .course-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 42px;
+      padding: 0 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      background: var(--emerald-soft);
+      color: var(--primary);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+    }
+    .lang-switch button {
+      min-height: 42px;
+      min-width: 44px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      padding: 0 12px;
+      transition: background 0.18s, color 0.18s;
+    }
+    .lang-switch button.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .header-title-row {
+      margin-bottom: 10px;
+    }
+    .portal-title {
+      font-size: 1.28rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 2px;
+    }
+    .portal-subtitle {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .tabs-nav {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+      margin: 0 -16px;
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    .tabs-nav::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding: 0 16px;
+      border: none;
+      border-bottom: 3px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 10px 10px 0 0;
+      transition: color 0.18s, background 0.18s, border-color 0.18s;
+    }
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-surface-alt);
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    @media (max-width: 768px) {
+      .site-header {
+        position: static !important;
+      }
+      .header-row-top {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .header-badges, .header-controls {
+        justify-content: space-between;
+      }
+      .portal-title { font-size: 1.1rem; }
+    }
+
+    /* ==========================================================================
+       4. LAYOUT, CARDS, CALLOUTS, TABLES
+       ========================================================================== */
+    .main-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 16px 52px 16px;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+    .tab-panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .section-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+    .section-tag.blue {
+      background: var(--secondary-soft);
+      color: var(--secondary);
+    }
+
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      padding: 14px 16px;
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      margin: 14px 0;
+    }
+    .callout.blue {
+      border-left-color: var(--secondary);
+      background: var(--secondary-soft);
+    }
+    .callout.warning {
+      border-left-color: var(--warning);
+      background: var(--warning-soft);
+    }
+    .callout-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin: 12px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 620px;
+      font-size: 0.89rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--bg-surface-alt);
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .diagram-box {
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin: 14px 0;
+      overflow-x: auto;
+    }
+    .diagram-box svg {
+      display: block;
+      width: 100%;
+      max-width: 860px;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .status-ok { background: var(--emerald-soft); color: var(--emerald); }
+    .status-err { background: var(--danger-soft); color: var(--danger); }
+    .status-warn { background: var(--warning-soft); color: var(--warning); }
+    .status-info { background: var(--secondary-soft); color: var(--secondary); }
+
+    /* ==========================================================================
+       5. CLI COMMANDS BLOCK
+       ========================================================================== */
+    .cmd-list { display: flex; flex-direction: column; gap: 10px; }
+    .cmd-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--bg-code);
+      color: var(--text-code);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid #334155;
+    }
+    .cmd-info { flex: 1 1 260px; min-width: 0; }
+    .cmd-code {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      color: #5eead4;
+      word-break: break-all;
+      margin-bottom: 4px;
+    }
+    .cmd-desc { font-size: 0.81rem; color: #94a3b8; }
+    .btn-copy {
+      min-height: 42px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-copy:hover { background: var(--primary); border-color: var(--primary); }
+
+    /* ==========================================================================
+       6. SIMULATOR 1: TASK MANAGER (PAIR 11)
+       ========================================================================== */
+    .gauge-card {
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+    .gauge-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+    .gauge-label { font-size: 0.82rem; font-weight: 700; color: var(--text-muted); }
+    .gauge-val { font-size: 1.15rem; font-weight: 800; }
+    .meter-track {
+      height: 10px;
+      background: var(--border-soft);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+
+    .mission-card {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      font-size: 0.86rem;
+    }
+    .mission-card.done {
+      border-color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+
+    .sim-progress-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .progress-track {
+      flex: 1 1 150px;
+      height: 10px;
+      background: var(--border-soft);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--emerald), var(--secondary));
+      transition: width 0.3s ease;
+    }
+
+    .tm-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .tm-btn {
+      min-height: 36px;
+      padding: 0 9px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tm-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tm-btn.danger { color: var(--danger); border-color: rgba(220,38,38,0.35); background: var(--danger-soft); }
+    .tm-btn.danger:hover { background: var(--danger); color: #fff; }
+    .tm-btn.warn { color: var(--warning); border-color: rgba(217,119,6,0.35); background: var(--warning-soft); }
+    .tm-btn.warn:hover { background: var(--warning); color: #fff; }
+
+    .inspect-panel {
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-top: 12px;
+      display: none;
+    }
+    .inspect-panel.show { display: block; }
+
+    .console-log {
+      background: var(--bg-code);
+      color: #cbd5e1;
+      font-family: var(--font-mono);
+      font-size: 0.81rem;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      max-height: 165px;
+      overflow-y: auto;
+      margin-top: 14px;
+      border: 1px solid #334155;
+    }
+    .log-line { margin-bottom: 4px; }
+    .log-ok { color: #34d399; }
+    .log-err { color: #f87171; }
+    .log-warn { color: #fbbf24; }
+    .log-info { color: #38bdf8; }
+
+    /* ==========================================================================
+       7. SIMULATOR 2: RESMON & PERFMON (PAIR 12)
+       ========================================================================== */
+    .subtabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .subtab-btn {
+      min-height: 42px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .subtab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .resmon-pane { display: none; }
+    .resmon-pane.active { display: block; }
+
+    .file-lock-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      margin-bottom: 12px;
+    }
+
+    .counter-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 700px) {
+      .counter-list { grid-template-columns: 1fr; }
+    }
+    .counter-opt {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      cursor: pointer;
+      font-size: 0.86rem;
+    }
+    .counter-opt input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .perf-chart-wrap {
+      background: var(--bg-code);
+      border: 1px solid #334155;
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-top: 14px;
+    }
+    .perf-chart-wrap svg {
+      width: 100%;
+      height: 220px;
+      display: block;
+    }
+
+    /* ==========================================================================
+       8. QUIZ (TAB 4)
+       ========================================================================== */
+    .quiz-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .quiz-q { font-weight: 700; margin-bottom: 10px; font-size: 0.96rem; }
+    .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+    .quiz-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .quiz-opt:hover { border-color: var(--primary); }
+    .quiz-opt input[type="radio"] {
+      margin-top: 3px;
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+    .quiz-opt.is-correct { border-color: var(--emerald); background: var(--emerald-soft); }
+    .quiz-opt.is-wrong { border-color: var(--danger); background: var(--danger-soft); }
+    .quiz-expl {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      background: var(--bg-surface-alt);
+      border-left: 3px solid var(--secondary);
+      display: none;
+    }
+    .quiz-expl.show { display: block; }
+    .quiz-result-banner {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary);
+      margin-bottom: 16px;
+      display: none;
+    }
+    .quiz-result-banner.show { display: block; }
+
+    /* ==========================================================================
+       9. FORMS & REPORT (TAB 5) - STRICT 16PX FOR iPHONE SAFARI
+       ========================================================================== */
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem; }
+    .form-input, .form-textarea, .form-select {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 16px !important; /* Prevents iPhone Safari zoom */
+      padding: 11px 14px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+    }
+    .form-input:focus, .form-textarea:focus, .form-select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    .form-textarea {
+      min-height: 140px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .summary-card {
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+    .stat-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .stat-value { font-size: 1.12rem; font-weight: 800; margin-top: 4px; }
+
+    .report-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    /* Toast Message */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 999;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      border: 1px solid #334155;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      max-width: calc(100vw - 40px);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ==========================================================================
+       10. PRINT STYLES (CLEAN PDF REPORT)
+       ========================================================================== */
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      .site-header, .tabs-nav, .report-actions, .toast, .no-print { display: none !important; }
+      .tab-panel { display: none !important; }
+      #tab-5 { display: block !important; }
+      .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+      .form-input, .form-textarea {
+        border: 1px solid #94a3b8 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       HEADER (STICKY ON DESKTOP, NON-STICKY ON MOBILE <= 768PX)
+       ======================================================================== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-row-top">
+        <div class="header-badges">
+          <a href="index.html" class="btn-link btn-back" data-i18n="backLink" target="_blank" rel="noopener noreferrer">← Все лабы</a>
+          <span class="course-pill" data-i18n="courseBadge">СПО • Пары 11–12</span>
+        </div>
+
+        <div class="header-controls">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" id="btn-lang-ru" class="active" onclick="setLang('ru')">RU</button>
+            <button type="button" id="btn-lang-kz" onclick="setLang('kz')">KZ</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-theme" onclick="toggleTheme()" aria-label="Theme">☀️</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="downloadPortalHtml()" data-i18n="downloadHtmlBtn">⬇ Скачать .html</button>
+        </div>
+      </div>
+
+      <div class="header-title-row">
+        <h1 class="portal-title" data-i18n="portalTitle">Лабораторная работа 11–12: Диспетчер задач, resmon и perfmon</h1>
+        <p class="portal-subtitle" data-i18n="portalSubtitle">Системное программное обеспечение • Индивидуальный интерактивный практикум</p>
+      </div>
+
+      <nav class="tabs-nav" role="tablist">
+        <button type="button" class="tab-btn" data-tab="1" onclick="switchTab(1)" data-i18n="tab1">1. Полная лекция</button>
+        <button type="button" class="tab-btn" data-tab="2" onclick="switchTab(2)" data-i18n="tab2">2. Пара 11</button>
+        <button type="button" class="tab-btn" data-tab="3" onclick="switchTab(3)" data-i18n="tab3">3. Пара 12</button>
+        <button type="button" class="tab-btn" data-tab="4" onclick="switchTab(4)" data-i18n="tab4">4. Итоговый тест</button>
+        <button type="button" class="tab-btn active" data-tab="5" onclick="switchTab(5)" data-i18n="tab5">5. Отчет и Сдача</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN CONTENT (5 TABS)
+       ======================================================================== -->
+  <main class="main-container">
+
+    <!-- ======================================================================
+         TAB 1: FULL LECTURE (PAIRS 11 & 12)
+         ====================================================================== -->
+    <section id="tab-1" class="tab-panel">
+      <!-- Section 1: Pair 11 -->
+      <article class="card">
+        <span class="section-tag" data-i18n="p11Tag">Пара 11 • 2 часа</span>
+        <h2 data-i18n="p11Title">Расследования в Диспетчере задач: поиск ресурсоемких программ и утечек</h2>
+        <p data-i18n="p11Intro">Диспетчер задач Windows (taskmgr.exe, сочетание Ctrl + Shift + Esc) — это инструмент первой линии для диагностики «тормозов», зависаний и скрытой вредоносной активности. Он показывает потребление процессора, памяти, диска и сети в разрезе каждого процесса.</p>
+
+        <div class="callout">
+          <div class="callout-title" data-i18n="p11AnalogyTitle">🏢 Жизненная аналогия: «Коммунальный счетчик в квартире»</div>
+          <p data-i18n="p11AnalogyText" style="margin-bottom:0;">Представьте компьютер как квартиру с четырьмя счетчиками. ЦП (CPU) — это электричество: если счетчик крутится на 100%, кто-то включил «обогреватель» (скрытый майнер или бесконечный цикл). ОЗУ (RAM) — это вода: если уровень постоянно растёт и не падает, значит «сорвало кран» (утечка памяти / Memory Leak). Диск и Сеть — это трубы: если они забиты на 100%, вся система встаёт в очередь и замирает.</p>
+        </div>
+
+        <!-- Inline Bilingual SVG Diagram: Utility Meter Architecture -->
+        <div class="diagram-box">
+          <svg viewBox="0 0 840 250" role="img" aria-label="Utility Meter Resource Architecture">
+            <!-- Left: 4 Resources -->
+            <rect x="14" y="16" width="180" height="46" rx="10" fill="rgba(13,148,136,0.12)" stroke="#0d9488" stroke-width="1.8"></rect>
+            <text x="104" y="37" text-anchor="middle" fill="#0d9488" font-weight="800" font-size="13" id="svg-cpu">⚡ ЦП (Электричество)</text>
+            <text x="104" y="53" text-anchor="middle" fill="#64748b" font-size="11" id="svg-cpu-s">Вычисления, потоки</text>
+
+            <rect x="14" y="74" width="180" height="46" rx="10" fill="rgba(2,132,199,0.12)" stroke="#0284c7" stroke-width="1.8"></rect>
+            <text x="104" y="95" text-anchor="middle" fill="#0284c7" font-weight="800" font-size="13" id="svg-ram">💧 ОЗУ (Вода)</text>
+            <text x="104" y="111" text-anchor="middle" fill="#64748b" font-size="11" id="svg-ram-s">Working Set / Commit</text>
+
+            <rect x="14" y="132" width="180" height="46" rx="10" fill="rgba(217,119,6,0.12)" stroke="#d97706" stroke-width="1.8"></rect>
+            <text x="104" y="153" text-anchor="middle" fill="#d97706" font-weight="800" font-size="13" id="svg-disk">🧱 Диск (Трубы I/O)</text>
+            <text x="104" y="169" text-anchor="middle" fill="#64748b" font-size="11" id="svg-disk-s">Очередь чтения/записи</text>
+
+            <rect x="14" y="190" width="180" height="46" rx="10" fill="rgba(16,185,129,0.12)" stroke="#10b981" stroke-width="1.8"></rect>
+            <text x="104" y="211" text-anchor="middle" fill="#10b981" font-weight="800" font-size="13" id="svg-net">🌐 Сеть (Канал)</text>
+            <text x="104" y="227" text-anchor="middle" fill="#64748b" font-size="11" id="svg-net-s">TCP/UDP сокеты, пулы</text>
+
+            <!-- Arrows to Task Manager -->
+            <path d="M194 39 L270 118 M194 97 L270 122 M194 155 L270 128 M194 213 L270 134" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" fill="none"></path>
+
+            <!-- Center: Task Manager -->
+            <rect x="272" y="76" width="196" height="98" rx="14" fill="rgba(13,148,136,0.14)" stroke="#0d9488" stroke-width="2.2"></rect>
+            <text x="370" y="108" text-anchor="middle" fill="#0d9488" font-weight="800" font-size="14" id="svg-tm">ДИСПЕТЧЕР ЗАДАЧ</text>
+            <text x="370" y="128" text-anchor="middle" fill="#64748b" font-size="11.5">taskmgr.exe</text>
+            <text x="370" y="150" text-anchor="middle" fill="#0284c7" font-weight="700" font-size="11.5" id="svg-tm-sub">Поиск аномалий и PID</text>
+
+            <!-- Arrows to Anomalies -->
+            <path d="M468 105 L540 50 M468 125 L540 125 M468 145 L540 200" stroke="#0d9488" stroke-width="2" fill="none"></path>
+
+            <!-- Right: 3 Anomaly Signatures -->
+            <rect x="542" y="18" width="284" height="62" rx="10" fill="rgba(220,38,38,0.10)" stroke="#dc2626" stroke-width="1.6"></rect>
+            <text x="556" y="41" fill="#dc2626" font-weight="800" font-size="12.5" id="svg-an1">⛏ Скрытый майнер</text>
+            <text x="556" y="61" fill="#64748b" font-size="11" id="svg-an1s">CPU 70-100%, путь AppData\Temp, дочерние PID</text>
+
+            <rect x="542" y="94" width="284" height="62" rx="10" fill="rgba(217,119,6,0.12)" stroke="#d97706" stroke-width="1.6"></rect>
+            <text x="556" y="117" fill="#d97706" font-weight="800" font-size="12.5" id="svg-an2">🚰 Утечка памяти (Memory Leak)</text>
+            <text x="556" y="137" fill="#64748b" font-size="11" id="svg-an2s">ОЗУ постоянно растёт и не освобождается</text>
+
+            <rect x="542" y="170" width="284" height="62" rx="10" fill="rgba(2,132,199,0.12)" stroke="#0284c7" stroke-width="1.6"></rect>
+            <text x="556" y="193" fill="#0284c7" font-weight="800" font-size="12.5" id="svg-an3">⛓ Цепочка ожидания (Wait Chain)</text>
+            <text x="556" y="213" fill="#64748b" font-size="11" id="svg-an3s">Процесс А завис, т.к. ждёт ответа от Б</text>
+          </svg>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="summary-card">
+            <h4 style="color:var(--danger);" data-i18n="anom1T">⛏ Скрытый майнер</h4>
+            <p style="margin:0; font-size:0.88rem;" data-i18n="anom1D">Маскируется под системный файл (например, svchost_update.exe), но лежит в AppData\Temp. Загружает ЦП/GPU, открывает сеть к пулу и часто «прячется» при открытии Диспетчера задач. Снимать нужно всё дерево процессов (/T).</p>
+          </div>
+          <div class="summary-card">
+            <h4 style="color:var(--warning);" data-i18n="anom2T">🚰 Утечка памяти (Memory Leak)</h4>
+            <p style="margin:0; font-size:0.88rem;" data-i18n="anom2D">Программа выделяет оперативную память (Commit Size / Working Set) и забывает её освобождать. Постепенно съедается вся RAM, начинается свопинг на диск и система зависает.</p>
+          </div>
+          <div class="summary-card">
+            <h4 style="color:var(--secondary);" data-i18n="anom3T">⛓ Цепочка ожидания (Wait Chain)</h4>
+            <p style="margin:0; font-size:0.88rem;" data-i18n="anom3D">Взаимная блокировка (Deadlock): программа А («Не отвечает») ждёт ресурс или ответ от процесса Б (например, спулера печати). Анализ цепочки ожидания позволяет снять только Б и спасти несохранённые данные в А!</p>
+          </div>
+        </div>
+
+        <h3 data-i18n="sysTop10Title">Чек-лист подлинности ТОП-10 системных процессов Windows</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thProc">Процесс</th>
+                <th data-i18n="thPath">Подлинный путь</th>
+                <th data-i18n="thParent">Родитель / Подпись</th>
+                <th data-i18n="thRole">Назначение</th>
+              </tr>
+            </thead>
+            <tbody id="sys-procs-tbody">
+          <tr>
+            <td><strong>csrss.exe</strong></td>
+            <td><code>C:\Windows\System32\csrss.exe</code></td>
+            <td>smss.exe (MS Sign)</td>
+            <td>Подсистема Win32, консольные окна и критические потоки. Завершение ведёт к BSOD.</td>
+          </tr>
+        
+          <tr>
+            <td><strong>lsass.exe</strong></td>
+            <td><code>C:\Windows\System32\lsass.exe</code></td>
+            <td>wininit.exe (MS Sign)</td>
+            <td>Служба локальной безопасности: пароли, токены входа, политики безопасности.</td>
+          </tr>
+        
+          <tr>
+            <td><strong>dwm.exe</strong></td>
+            <td><code>C:\Windows\System32\dwm.exe</code></td>
+            <td>winlogon.exe (MS Sign)</td>
+            <td>Диспетчер окон рабочего стола: аппаратное ускорение и отрисовка окон.</td>
+          </tr>
+        
+          <tr>
+            <td><strong>explorer.exe</strong></td>
+            <td><code>C:\Windows\explorer.exe</code></td>
+            <td>userinit.exe (MS Sign)</td>
+            <td>Оболочка Windows: рабочий стол, панель задач, Проводник.</td>
+          </tr>
+        
+          <tr>
+            <td><strong>svchost.exe</strong></td>
+            <td><code>C:\Windows\System32\svchost.exe</code></td>
+            <td>services.exe (MS Sign)</td>
+            <td>Хост-процесс для запуска системных служб из DLL (всегда запускается с ключом -k).</td>
+          </tr>
+        
+          <tr>
+            <td><strong>services.exe</strong></td>
+            <td><code>C:\Windows\System32\services.exe</code></td>
+            <td>wininit.exe (MS Sign)</td>
+            <td>Диспетчер управления службами (SCM): запуск и остановка сервисов Windows.</td>
+          </tr>
+        
+          <tr>
+            <td><strong>smss.exe</strong></td>
+            <td><code>C:\Windows\System32\smss.exe</code></td>
+            <td>System (PID 4)</td>
+            <td>Диспетчер сеансов: первый пользовательский процесс, запускает csrss и wininit.</td>
+          </tr>
+        
+          <tr>
+            <td><strong>wininit.exe</strong></td>
+            <td><code>C:\Windows\System32\wininit.exe</code></td>
+            <td>smss.exe (MS Sign)</td>
+            <td>Инициализация Windows в сессии 0: запускает services.exe и lsass.exe.</td>
+          </tr>
+        
+          <tr>
+            <td><strong>winlogon.exe</strong></td>
+            <td><code>C:\Windows\System32\winlogon.exe</code></td>
+            <td>smss.exe (MS Sign)</td>
+            <td>Обработка входа в систему, блокировки экрана и Ctrl+Alt+Del.</td>
+          </tr>
+        
+          <tr>
+            <td><strong>spoolsv.exe</strong></td>
+            <td><code>C:\Windows\System32\spoolsv.exe</code></td>
+            <td>services.exe (MS Sign)</td>
+            <td>Диспетчер очереди печати (Print Spooler): управляет заданиями принтеров.</td>
+          </tr>
+        </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Section 2: Pair 12 -->
+      <article class="card">
+        <span class="section-tag blue" data-i18n="p12Tag">Пара 12 • 2 часа</span>
+        <h2 data-i18n="p12Title">Монитор ресурсов (resmon) и Системный монитор (perfmon): глубокая диагностика</h2>
+        <p data-i18n="p12Intro">Когда базовых процентов в Диспетчере задач недостаточно, системный инженер переходит к двум профессиональным инструментам Windows: Монитору ресурсов (resmon.exe) и Системному монитору (perfmon.exe).</p>
+
+        <div class="callout blue">
+          <div class="callout-title" data-i18n="p12AnalogyTitle">🩺 Жизненная аналогия: «Стетоскоп и кардиограмма врача»</div>
+          <p data-i18n="p12AnalogyText" style="margin-bottom:0;">Если Диспетчер задач — это обычный градусник (показывает, что «температура 95%»), то resmon.exe — это стетоскоп: он в реальном времени слышит, какой именно файл прямо сейчас пишется на диск, какой процесс заблокировал документ (Associated Handles) и с каким внешним IP-адресом общается программа. А perfmon.exe — это кардиограмма (ЭКГ): он записывает точные счётчики в журнал на протяжении минут или часов через Data Collector Set, чтобы поймать плавающую проблему.</p>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="summary-card">
+            <h4 style="color:var(--primary);" data-i18n="rm1T">🔓 Связанные дескрипторы (Associated Handles)</h4>
+            <p style="margin:0; font-size:0.88rem;" data-i18n="rm1D">На вкладке «ЦП» в resmon можно ввести имя файла (например, Отчет.xlsx), который не удаляется с ошибкой «занят другим процессом», и мгновенно найти PID процесса-блокировщика.</p>
+          </div>
+          <div class="summary-card">
+            <h4 style="color:var(--warning);" data-i18n="rm2T">📊 Очередь диска (Disk Queue Length)</h4>
+            <p style="margin:0; font-size:0.88rem;" data-i18n="rm2D">Показывает число запросов ввода-вывода, ждущих обслуживания диском. Устойчивое значение &gt; 2.0 означает узкое место дисковой подсистемы.</p>
+          </div>
+          <div class="summary-card">
+            <h4 style="color:var(--secondary);" data-i18n="rm3T">📈 Счётчики perfmon</h4>
+            <p style="margin:0; font-size:0.88rem;" data-i18n="rm3D">Базовый набор для мониторинга: \Processor(_Total)\% Processor Time, \Memory\Available MBytes и \PhysicalDisk(_Total)\Avg. Disk Queue Length.</p>
+          </div>
+        </div>
+
+        <h3 data-i18n="compToolsTitle">Сравнение инструментов диагностики Windows</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thTool">Инструмент</th>
+                <th data-i18n="thPurpose">Назначение</th>
+                <th data-i18n="thDepth">Глубина данных</th>
+                <th data-i18n="thHistory">Запись истории</th>
+                <th data-i18n="thUseCase">Лучший сценарий</th>
+              </tr>
+            </thead>
+            <tbody id="tools-comp-tbody">
+            <tr>
+              <td><strong>Task Manager (taskmgr)</strong></td>
+              <td>Оперативный контроль</td>
+              <td>Общие % ЦП, ОЗУ, Диска, Сети по процессам</td>
+              <td>Только 60 секунд в памяти</td>
+              <td>Быстро снять зависшую задачу, найти очевидного «пожирателя» ЦП</td>
+            </tr>
+          
+            <tr>
+              <td><strong>Resource Monitor (resmon)</strong></td>
+              <td>Глубокая диагностика в реальном времени</td>
+              <td>Конкретные файлы на диске, Associated Handles, IP/порты, очередь диска</td>
+              <td>Живые графики (без сохранения логов)</td>
+              <td>Разблокировать занятый файл, найти скрытое сетевое подключение</td>
+            </tr>
+          
+            <tr>
+              <td><strong>Performance Monitor (perfmon)</strong></td>
+              <td>Длительное профилирование и отчёты</td>
+              <td>Сотни точных счётчиков ядра, драйверов и подсистем</td>
+              <td>Да: Data Collector Set (.blg / .csv)</td>
+              <td>Отслеживание редких сбоев и утечек за 5 минут, сутки или неделю</td>
+            </tr>
+          </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ======================================================================
+         TAB 2: PAIR 11 INTERACTIVE SIMULATOR (TASK MANAGER QUEST)
+         ====================================================================== -->
+    <section id="tab-2" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag" data-i18n="sim1Tag">Интерактивный тренажер 1 • Пара 11</span>
+            <h2 data-i18n="sim1Title">Квест «Тормозит компьютер бухгалтера» (Диспетчер задач)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetSim1()" data-i18n="btnReset">↻ Сбросить стенд</button>
+        </div>
+
+        <p data-i18n="sim1Desc">Компьютер бухгалтера почти не реагирует: ЦП на 96%, память переполнена, а Excel с несохранённым отчётом завис. Проведите расследование, не трогая подлинные системные процессы, и устраните все 3 инцидента.</p>
+
+        <!-- Live Resource Gauges -->
+        <div class="grid-4" style="margin-bottom:14px;">
+          <div class="gauge-card">
+            <div class="gauge-top">
+              <span class="gauge-label" data-i18n="gCpu">⚡ ЦП (CPU)</span>
+              <span class="gauge-val" id="g-cpu-val">6%</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" id="g-cpu-bar" style="width: 6%; background: var(--emerald);"></div></div>
+          </div>
+          <div class="gauge-card">
+            <div class="gauge-top">
+              <span class="gauge-label" data-i18n="gRam">💧 ОЗУ (RAM)</span>
+              <span class="gauge-val" id="g-ram-val">12% (714 MB)</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" id="g-ram-bar" style="width: 12%; background: var(--emerald);"></div></div>
+          </div>
+          <div class="gauge-card">
+            <div class="gauge-top">
+              <span class="gauge-label" data-i18n="gDisk">🧱 Диск (Disk)</span>
+              <span class="gauge-val" id="g-disk-val">1%</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" id="g-disk-bar" style="width: 1%; background: var(--emerald);"></div></div>
+          </div>
+          <div class="gauge-card">
+            <div class="gauge-top">
+              <span class="gauge-label" data-i18n="gNet">🌐 Сеть (Network)</span>
+              <span class="gauge-val" id="g-net-val">0.2 Mbps</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" id="g-net-bar" style="width: 1.2%; background: var(--emerald);"></div></div>
+          </div>
+        </div>
+
+        <!-- Progress & Missions -->
+        <div class="sim-progress-bar">
+          <strong data-i18n="sim1Prog">Устранено инцидентов:</strong>
+          <span id="sim1-count" style="font-weight:800; color:var(--primary);">3 / 3</span>
+          <div class="progress-track"><div class="progress-fill" id="sim1-fill" style="width: 100%;"></div></div>
+        </div>
+        <div class="grid-3" id="sim1-missions" style="margin-bottom:14px;"><div class="mission-card done"><strong>✅ </strong>1. Вычислить скрытый майнер (путь в AppData\Temp) и снять всё дерево процессов.</div><div class="mission-card done"><strong>✅ </strong>2. Найти процесс с утечкой памяти (ОЗУ постоянно растёт) и завершить его.</div><div class="mission-card done"><strong>✅ </strong>3. Провести анализ цепочки ожидания excel_buh.exe и снять блокирующий процесс, не закрывая Excel.</div></div>
+
+        <!-- Process Table -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="tmColName">Процесс</th>
+                <th>PID</th>
+                <th>CPU</th>
+                <th>RAM</th>
+                <th data-i18n="tmColDisk">Диск</th>
+                <th data-i18n="tmColNet">Сеть</th>
+                <th data-i18n="tmColStatus">Статус</th>
+                <th data-i18n="tmColAct">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="tm-tbody">
+            <tr>
+              <td><strong>csrss.exe</strong></td>
+              <td><code>612</code></td>
+              <td style="">0.4%</td>
+              <td style="">8 MB</td>
+              <td>0.0 MB/s</td>
+              <td>0.0 Mbps</td>
+              <td><span class="status-badge status-ok">Работает</span></td>
+              <td>
+                <div class="tm-actions">
+                  <button type="button" class="tm-btn" onclick="tmInspect(612)">Инспект</button>
+                  
+                  <button type="button" class="tm-btn danger" onclick="tmKill(612, false)">Снять</button>
+                </div>
+              </td>
+            </tr>
+          
+            <tr>
+              <td><strong>lsass.exe</strong></td>
+              <td><code>784</code></td>
+              <td style="">0.6%</td>
+              <td style="">22 MB</td>
+              <td>0.1 MB/s</td>
+              <td>0.0 Mbps</td>
+              <td><span class="status-badge status-ok">Работает</span></td>
+              <td>
+                <div class="tm-actions">
+                  <button type="button" class="tm-btn" onclick="tmInspect(784)">Инспект</button>
+                  
+                  <button type="button" class="tm-btn danger" onclick="tmKill(784, false)">Снять</button>
+                </div>
+              </td>
+            </tr>
+          
+            <tr>
+              <td><strong>dwm.exe</strong></td>
+              <td><code>1024</code></td>
+              <td style="">1.8%</td>
+              <td style="">88 MB</td>
+              <td>0.0 MB/s</td>
+              <td>0.0 Mbps</td>
+              <td><span class="status-badge status-ok">Работает</span></td>
+              <td>
+                <div class="tm-actions">
+                  <button type="button" class="tm-btn" onclick="tmInspect(1024)">Инспект</button>
+                  
+                  <button type="button" class="tm-btn danger" onclick="tmKill(1024, false)">Снять</button>
+                </div>
+              </td>
+            </tr>
+          
+            <tr>
+              <td><strong>explorer.exe</strong></td>
+              <td><code>1480</code></td>
+              <td style="">1.2%</td>
+              <td style="">112 MB</td>
+              <td>0.2 MB/s</td>
+              <td>0.0 Mbps</td>
+              <td><span class="status-badge status-ok">Работает</span></td>
+              <td>
+                <div class="tm-actions">
+                  <button type="button" class="tm-btn" onclick="tmInspect(1480)">Инспект</button>
+                  
+                  <button type="button" class="tm-btn danger" onclick="tmKill(1480, false)">Снять</button>
+                </div>
+              </td>
+            </tr>
+          
+            <tr>
+              <td><strong>svchost.exe</strong></td>
+              <td><code>1620</code></td>
+              <td style="">1.5%</td>
+              <td style="">64 MB</td>
+              <td>0.3 MB/s</td>
+              <td>0.2 Mbps</td>
+              <td><span class="status-badge status-ok">Работает</span></td>
+              <td>
+                <div class="tm-actions">
+                  <button type="button" class="tm-btn" onclick="tmInspect(1620)">Инспект</button>
+                  
+                  <button type="button" class="tm-btn danger" onclick="tmKill(1620, false)">Снять</button>
+                </div>
+              </td>
+            </tr>
+          
+            <tr>
+              <td><strong>excel_buh.exe</strong><div style="font-size:0.74rem; color:var(--text-muted); font-family:var(--font-mono);">C:\Program Files\Microsoft Office\EXCEL.EXE</div></td>
+              <td><code>2490</code></td>
+              <td style="">0.2%</td>
+              <td style="">420 MB</td>
+              <td>0.0 MB/s</td>
+              <td>0.0 Mbps</td>
+              <td><span class="status-badge status-ok">Работает</span></td>
+              <td>
+                <div class="tm-actions">
+                  <button type="button" class="tm-btn" onclick="tmInspect(2490)">Инспект</button>
+                  
+                  <button type="button" class="tm-btn danger" onclick="tmKill(2490, false)">Снять</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+          </table>
+        </div>
+
+        <!-- Inspect / Wait Chain Panel -->
+        <div id="tm-inspect-panel" class="inspect-panel show">
+        <strong>🔍 Инспекция процесса: svchost_helper.exe (PID 5104)</strong>
+        <div style="margin-top:6px; font-size:0.88rem;">
+          <div><strong>Путь:</strong> <code>C:\Users\Buhgalter\AppData\Local\Temp\svchost_helper.exe</code></div>
+          <div><strong>Подпись:</strong> NO SIGNATURE (Unverified)</div>
+          <div style="margin-top:6px; color:var(--danger); font-weight:600;">⚠ ТРЕВОГА: Подлинный svchost.exe обязан лежать в C:\Windows\System32! Это замаскированный майнер с дочерним процессом worker64.exe (PID 5188). Снимите всё дерево процессов!</div>
+        </div>
+      </div>
+
+        <!-- Action Log -->
+        <div class="console-log" id="tm-console" aria-live="polite"><div class="log-line log-ok">[22:03:47] УСПЕХ: Процесс 1c_report_export.exe с утечкой памяти завершён. Освобождено более 4 ГБ ОЗУ!</div><div class="log-line log-ok">[22:03:27] УСПЕХ: Дерево майнера svchost_helper.exe + worker64.exe полностью снято! Нагрузка ЦП резко упала.</div><div class="log-line log-warn">[22:03:25] Инспекция svchost_helper.exe (PID 5104): C:\Users\Buhgalter\AppData\Local\Temp\svchost_helper.exe</div><div class="log-line log-ok">[22:03:00] УСПЕХ: Блокирующий splwow64.exe (PID 2512) снят. excel_buh.exe отвис, отчёт бухгалтера спасён!</div><div class="log-line log-info">[22:02:43] Анализ цепочки ожидания: excel_buh.exe (2490) ждёт splwow64.exe (2512).</div><div class="log-line log-warn">[22:02:41] ⚠ Нельзя закрывать excel_buh.exe! Бухгалтер потеряет несохранённый отчёт. Сначала нажмите «Цепочка»!</div><div class="log-line log-info">[22:02:29] Инспекция excel_buh.exe (PID 2490): C:\Program Files\Microsoft Office\EXCEL.EXE</div><div class="log-line log-warn">[22:02:15] Инспекция svchost_helper.exe (PID 5104): C:\Users\Buhgalter\AppData\Local\Temp\svchost_helper.exe</div></div>
+      </div>
+
+      <!-- CLI Commands Pair 11 -->
+      <div class="card">
+        <h3 data-i18n="cli11Title">⌨️ Реальные команды Windows (PowerShell / CMD) для Пары 11</h3>
+        <div class="cmd-list" id="cli-list-11">
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Name, Id, CPU, WS</div>
+              <div class="cmd-desc">PowerShell: Топ-10 процессов по нагрузке на процессор и ОЗУ</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-11-0">📋 Копировать</button>
+          </div>
+        
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">taskkill /PID 5104 /T /F</div>
+              <div class="cmd-desc">Принудительно завершить процесс-майнер вместе со всем деревом дочерних задач (/T)</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-11-1">📋 Копировать</button>
+          </div>
+        
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">Get-CimInstance Win32_Process | Select-Object ProcessId, Name, ExecutablePath</div>
+              <div class="cmd-desc">Проверить подлинные пути ко всем запущенным .exe (поиск подделок в AppData\Temp)</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-11-2">📋 Копировать</button>
+          </div>
+        
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">wmic process get ProcessId,ParentProcessId,Name</div>
+              <div class="cmd-desc">Вывести дерево связей PID и родительского PPID через CMD</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-11-3">📋 Копировать</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Practical Assignment Pair 11 -->
+      <div class="card">
+        <div class="callout blue" style="margin:0;">
+          <div class="callout-title" data-i18n="prac11Title">📝 Индивидуальное практическое задание (Пара 11)</div>
+          <p data-i18n="prac11Desc">Составьте ТОП-10 стандартных системных процессов Windows (csrss.exe, lsass.exe, dwm.exe, explorer.exe, svchost.exe, services.exe, smss.exe, wininit.exe, winlogon.exe, spoolsv.exe) с указанием их подлинного пути, цифровой подписи и признаков подделки. Оформите результат во вкладке «5. Отчет и Сдача».</p>
+          <button type="button" class="btn btn-primary btn-sm" onclick="switchTab(5)" data-i18n="goToReportBtn">Перейти к отчету →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 3: PAIR 12 INTERACTIVE SIMULATORS (RESMON & PERFMON)
+         ====================================================================== -->
+    <section id="tab-3" class="tab-panel">
+      <!-- Progress Bar for Pair 12 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag blue" data-i18n="sim2Tag">Интерактивный тренажер 2 • Пара 12</span>
+            <h2 data-i18n="sim2Title">Монитор ресурсов (resmon.exe) и Системный монитор (perfmon.exe)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetSim2()" data-i18n="btnReset">↻ Сбросить стенд</button>
+        </div>
+
+        <div class="sim-progress-bar">
+          <strong data-i18n="sim2Prog">Выполнено задач практикума:</strong>
+          <span id="sim2-count" style="font-weight:800; color:var(--secondary);">0 / 3</span>
+          <div class="progress-track"><div class="progress-fill" id="sim2-fill" style="width: 0%;"></div></div>
+        </div>
+        <div class="grid-3" id="sim2-missions"><div class="mission-card "><strong>⬜ </strong>1. resmon (Handles): Найти процесс, блокирующий Отчет_Q4_2026.xlsx, и освободить файл.</div><div class="mission-card "><strong>⬜ </strong>2. resmon (Диск и Сеть): Снизить очередь диска ниже 1.0 и остановить подозрительный трафик.</div><div class="mission-card "><strong>⬜ </strong>3. perfmon: Настроить 5-минутный Data Collector Set (ЦП + ОЗУ) и снять кардиограмму.</div></div>
+      </div>
+
+      <!-- Sub-panel A: resmon.exe Simulator -->
+      <div class="card">
+        <h3 data-i18n="resmonTitle">🩺 Панель A: Симулятор Resource Monitor (resmon.exe)</h3>
+        <div class="subtabs">
+          <button type="button" class="subtab-btn active" id="rm-tab-cpu" onclick="switchResmonTab('cpu')" data-i18n="rmTabCpu">1. ЦП / Связанные дескрипторы</button>
+          <button type="button" class="subtab-btn" id="rm-tab-disk" onclick="switchResmonTab('disk')" data-i18n="rmTabDisk">2. Диск (Очередь диска)</button>
+          <button type="button" class="subtab-btn" id="rm-tab-net" onclick="switchResmonTab('net')" data-i18n="rmTabNet">3. Сеть (TCP/IP)</button>
+        </div>
+
+        <!-- Pane 1: Associated Handles -->
+        <div id="rm-pane-cpu" class="resmon-pane active">
+          <div class="file-lock-box">
+            <div>
+              <strong>📄 Отчет_Q4_2026.xlsx</strong>
+              <div id="rm-file-status" style="font-size:0.86rem; color:var(--danger); font-weight:600;">🔒 Заблокирован другим процессом — найдите его ниже в Associated Handles</div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="tryDeleteLockedFile()" data-i18n="btnTryDel">🗑 Попробовать удалить файл</button>
+          </div>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <label class="form-label" for="rm-handle-search" data-i18n="lblHandleSearch">Поиск связанных дескрипторов (Associated Handles):</label>
+            <input type="text" id="rm-handle-search" class="form-input" oninput="renderResmonHandles()" placeholder="Отчет_Q4 или xlsx">
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="rmColProc">Процесс</th>
+                  <th>PID</th>
+                  <th data-i18n="rmColHandle">Открытый дескриптор (Файл)</th>
+                  <th data-i18n="tmColAct">Действия</th>
+                </tr>
+              </thead>
+              <tbody id="rm-handles-tbody">
+        <tr>
+          <td><strong>explorer.exe</strong></td>
+          <td><code>1480</code></td>
+          <td><code>C:\Users\Student\Desktop</code></td>
+          <td>
+            <span class="status-badge status-ok">OK</span>
+          </td>
+        </tr>
+      
+        <tr>
+          <td><strong>backup_sync.exe</strong></td>
+          <td><code>4720</code></td>
+          <td><code>C:\Docs\Отчет_Q4_2026.xlsx</code></td>
+          <td>
+            <button type="button" class="tm-btn danger" onclick="unlockResmonFile()">🔓 Завершить процесс / Освободить</button>
+          </td>
+        </tr>
+      
+        <tr>
+          <td><strong>MsMpEng.exe</strong></td>
+          <td><code>2140</code></td>
+          <td><code>C:\ProgramData\Microsoft\Windows Defender\Scans</code></td>
+          <td>
+            <span class="status-badge status-ok">OK</span>
+          </td>
+        </tr>
+      
+        <tr>
+          <td><strong>notepad.exe</strong></td>
+          <td><code>3890</code></td>
+          <td><code>C:\Users\Student\notes.txt</code></td>
+          <td>
+            <span class="status-badge status-ok">OK</span>
+          </td>
+        </tr>
+      </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Pane 2: Disk Queue -->
+        <div id="rm-pane-disk" class="resmon-pane">
+          <div class="file-lock-box">
+            <div>
+              <span class="stat-label" data-i18n="lblDiskQueue">Средняя длина очереди диска (Avg. Disk Queue Length):</span>
+              <span id="rm-queue-val" style="font-size:1.25rem; font-weight:800; margin-left:8px; color:var(--danger);">4.8</span>
+            </div>
+            <span id="rm-queue-badge" class="status-badge status-err">⚠ Перегрузка (&gt; 2.0)</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="rmColProc">Процесс</th>
+                  <th>PID</th>
+                  <th data-i18n="rmColFile">Файл на диске</th>
+                  <th data-i18n="rmColWrite">Запись / Чтение</th>
+                  <th data-i18n="tmColAct">Действия</th>
+                </tr>
+              </thead>
+              <tbody id="rm-disk-tbody">
+          <tr>
+            <td><strong>System</strong></td>
+            <td><code>4</code></td>
+            <td><code>C:\$LogFile (NTFS)</code></td>
+            <td style="">2.1 MB/s</td>
+            <td><span class="status-badge status-ok">OK</span></td>
+          </tr>
+        
+          <tr>
+            <td><strong>search_indexer_broken.exe</strong></td>
+            <td><code>6110</code></td>
+            <td><code>C:\Temp\cache.tmp</code></td>
+            <td style="color:var(--danger);font-weight:800;">140.4 MB/s</td>
+            <td><button type="button" class="tm-btn danger" onclick="fixResmonDisk()">⏹ Остановить</button></td>
+          </tr>
+        
+          <tr>
+            <td><strong>chrome.exe</strong></td>
+            <td><code>3102</code></td>
+            <td><code>C:\Users\Student\Cache\data_1</code></td>
+            <td style="">1.4 MB/s</td>
+            <td><span class="status-badge status-ok">OK</span></td>
+          </tr>
+        </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Pane 3: Network -->
+        <div id="rm-pane-net" class="resmon-pane">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="rmColProc">Процесс</th>
+                  <th>PID</th>
+                  <th data-i18n="rmColIp">Удалённый IP : Порт</th>
+                  <th data-i18n="rmColTraffic">Отправка (KB/s)</th>
+                  <th data-i18n="tmColAct">Действия</th>
+                </tr>
+              </thead>
+              <tbody id="rm-net-tbody">
+          <tr>
+            <td><strong>chrome.exe</strong></td>
+            <td><code>3102</code></td>
+            <td><code>140.82.121.4:443 (GitHub)</code></td>
+            <td style="">18 KB/s</td>
+            <td><span class="status-badge status-ok">OK</span></td>
+          </tr>
+        
+          <tr>
+            <td><strong>telemetry_suspicious.exe</strong></td>
+            <td><code>7044</code></td>
+            <td><code>185.220.101.42:443 (Unknown)</code></td>
+            <td style="color:var(--danger);font-weight:800;">940 KB/s</td>
+            <td><button type="button" class="tm-btn danger" onclick="fixResmonNet()">🚫 Заблокировать / Снять</button></td>
+          </tr>
+        
+          <tr>
+            <td><strong>svchost.exe</strong></td>
+            <td><code>1620</code></td>
+            <td><code>20.190.159.0:443 (MS Update)</code></td>
+            <td style="">4 KB/s</td>
+            <td><span class="status-badge status-ok">OK</span></td>
+          </tr>
+        </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-panel B: perfmon.exe Data Collector Set Builder -->
+      <div class="card">
+        <h3 data-i18n="perfTitle">📈 Панель B: Конструктор Data Collector Set (perfmon.exe)</h3>
+        <p data-i18n="perfDesc" style="font-size:0.9rem;">Настройте сборщик данных на 5 минут (300 сек) для отслеживания загрузки ЦП и свободной оперативной памяти. Выберите ровно 2 нужных счётчика, задайте параметры и запустите ускоренную симуляцию кардиограммы.</p>
+
+        <div class="counter-list" id="perf-counters">
+        <label class="counter-opt">
+          <input type="checkbox" id="pc-cpu" checked="">
+          <code>\Processor(_Total)\% Processor Time</code>
+        </label>
+      
+        <label class="counter-opt">
+          <input type="checkbox" id="pc-ram" checked="">
+          <code>\Memory\Available MBytes</code>
+        </label>
+      
+        <label class="counter-opt">
+          <input type="checkbox" id="pc-print">
+          <code>\Print Queue(_Total)\Jobs Printed</code>
+        </label>
+      
+        <label class="counter-opt">
+          <input type="checkbox" id="pc-batt">
+          <code>\BatteryStatus\Voltage</code>
+        </label>
+      </div>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="perf-duration" data-i18n="lblPerfDur">Длительность сбора (минуты):</label>
+            <select id="perf-duration" class="form-select">
+              <option value="1">1 min (60 sec)</option>
+              <option value="5" selected="">5 min (300 sec)</option>
+              <option value="15">15 min (900 sec)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="perf-interval" data-i18n="lblPerfInt">Интервал опроса (Sample Interval):</label>
+            <select id="perf-interval" class="form-select">
+              <option value="5" selected="">5 sec</option>
+              <option value="15">15 sec</option>
+              <option value="60">60 sec</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-primary" id="btn-perf-run" onclick="runPerfmonSim()" data-i18n="btnPerfRun">▶ Запустить сбор (ускоренная симуляция)</button>
+          <span id="perf-status-text" style="font-size:0.88rem; font-weight:600; color:var(--text-muted);"></span>
+        </div>
+
+        <div class="perf-chart-wrap">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px; font-size:0.8rem; color:#cbd5e1;">
+            <span><strong style="color:#14b8a6;">━━</strong> % Processor Time (0–100%)</span>
+            <span><strong style="color:#38bdf8;">━━</strong> Available MBytes (0–8192 MB)</span>
+            <span id="perf-timer-lbl">00:00 / 05:00</span>
+          </div>
+          <svg id="perf-svg" viewBox="0 0 600 200" preserveAspectRatio="none">
+            <line x1="0" y1="40" x2="600" y2="40" stroke="#1e293b" stroke-width="1"></line>
+            <line x1="0" y1="80" x2="600" y2="80" stroke="#1e293b" stroke-width="1"></line>
+            <line x1="0" y1="120" x2="600" y2="120" stroke="#1e293b" stroke-width="1"></line>
+            <line x1="0" y1="160" x2="600" y2="160" stroke="#1e293b" stroke-width="1"></line>
+            <polyline id="perf-line-cpu" fill="none" stroke="#14b8a6" stroke-width="2.5" points=""></polyline>
+            <polyline id="perf-line-ram" fill="none" stroke="#38bdf8" stroke-width="2.5" points=""></polyline>
+          </svg>
+        </div>
+
+        <div id="perf-summary" class="grid-3" style="margin-top:12px; display:none;"></div>
+      </div>
+
+      <!-- CLI Commands Pair 12 -->
+      <div class="card">
+        <h3 data-i18n="cli12Title">⌨️ Реальные команды Windows (resmon / perfmon / logman) для Пары 12</h3>
+        <div class="cmd-list" id="cli-list-12">
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">resmon</div>
+              <div class="cmd-desc">Запустить Монитор ресурсов (Associated Handles, Диск, Сеть)</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-12-0">📋 Копировать</button>
+          </div>
+        
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">perfmon</div>
+              <div class="cmd-desc">Запустить Системный монитор (Performance Monitor)</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-12-1">📋 Копировать</button>
+          </div>
+        
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">logman create counter SPO_Lab12 -c "\Processor(_Total)\% Processor Time" "\Memory\Available MBytes" -si 00:00:05 -v mmddhhmm -o C:\PerfLogs\lab12</div>
+              <div class="cmd-desc">Создать Data Collector Set через CLI с интервалом 5 сек</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-12-2">📋 Копировать</button>
+          </div>
+        
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">logman start SPO_Lab12</div>
+              <div class="cmd-desc">Запустить сбор данных в журнал C:\PerfLogs\lab12</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-12-3">📋 Копировать</button>
+          </div>
+        
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">netstat -ano</div>
+              <div class="cmd-desc">Показать все активные TCP/UDP-подключения и соответствующие PID процессов</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="cli-list-12-4">📋 Копировать</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 4: FINAL QUIZ (EXACTLY 20 BALANCED QUESTIONS, RU & KZ)
+         ====================================================================== -->
+    <section id="tab-4" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag" data-i18n="quizTag">Итоговый контроль • 20 вопросов</span>
+            <h2 data-i18n="quizTitle">Тест по парам 11 и 12 (Диспетчер задач, resmon и perfmon)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetQuiz()" data-i18n="quizResetBtn">↻ Сбросить</button>
+        </div>
+
+        <div id="quiz-result-banner" class="quiz-result-banner"></div>
+        <div id="quiz-container">
+          <div class="quiz-item">
+            <div class="quiz-q">1. Какое сочетание клавиш мгновенно открывает Диспетчер задач Windows напрямую?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_0" value="0" onchange="selectQuizAnswer(0, 0)">
+                    <span><strong>A.</strong> Win + R</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_0" value="1" onchange="selectQuizAnswer(0, 1)">
+                    <span><strong>B.</strong> Alt + F4</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_0" value="2" onchange="selectQuizAnswer(0, 2)">
+                    <span><strong>C.</strong> Ctrl + Shift + Esc</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_0" value="3" onchange="selectQuizAnswer(0, 3)">
+                    <span><strong>D.</strong> Ctrl + Alt + Tab</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Ctrl + Shift + Esc напрямую запускает taskmgr.exe без экрана безопасности.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">2. В аналогии «Коммунальный счетчик в квартире» что символизирует утечка памяти (Memory Leak)?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_1" value="0" onchange="selectQuizAnswer(1, 0)">
+                    <span><strong>A.</strong> Сорванный кран с водой — потребление ОЗУ непрерывно растёт</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_1" value="1" onchange="selectQuizAnswer(1, 1)">
+                    <span><strong>B.</strong> Выключенный свет в коридоре</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_1" value="2" onchange="selectQuizAnswer(1, 2)">
+                    <span><strong>C.</strong> Чистые трубы водопровода</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_1" value="3" onchange="selectQuizAnswer(1, 3)">
+                    <span><strong>D.</strong> Экономичный режим электросчётчика</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Утечка памяти — это выделение RAM без её освобождения, из-за чего объём занятой памяти растёт до отказа.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">3. Какой главный признак выдаёт замаскированный скрытый майнер с именем svchost_helper.exe?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_2" value="0" onchange="selectQuizAnswer(2, 0)">
+                    <span><strong>A.</strong> Он запущен в 64-битном режиме</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_2" value="1" onchange="selectQuizAnswer(2, 1)">
+                    <span><strong>B.</strong> Он использует 12 МБ ОЗУ</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_2" value="2" onchange="selectQuizAnswer(2, 2)">
+                    <span><strong>C.</strong> У него есть иконка шестерёнки</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_2" value="3" onchange="selectQuizAnswer(2, 3)">
+                    <span><strong>D.</strong> Он расположен в AppData\Local\Temp, не имеет подписи Microsoft и грузит ЦП</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Подлинный svchost.exe всегда находится в C:\Windows\System32 и подписан Microsoft.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">4. Где обязан располагаться подлинный системный процесс lsass.exe в Windows?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_3" value="0" onchange="selectQuizAnswer(3, 0)">
+                    <span><strong>A.</strong> C:\Users\Public\lsass.exe</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_3" value="1" onchange="selectQuizAnswer(3, 1)">
+                    <span><strong>B.</strong> C:\Windows\System32\lsass.exe</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_3" value="2" onchange="selectQuizAnswer(3, 2)">
+                    <span><strong>C.</strong> C:\Program Files\Common\lsass.exe</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_3" value="3" onchange="selectQuizAnswer(3, 3)">
+                    <span><strong>D.</strong> C:\Temp\lsass.exe</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Подлинный lsass.exe всегда находится строго в C:\Windows\System32 и запускается от wininit.exe.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">5. Что произойдёт при принудительном завершении критического системного процесса csrss.exe?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_4" value="0" onchange="selectQuizAnswer(4, 0)">
+                    <span><strong>A.</strong> Аварийная остановка ОС с Синим экраном смерти (BSOD)</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_4" value="1" onchange="selectQuizAnswer(4, 1)">
+                    <span><strong>B.</strong> Просто закроется окно Проводника</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_4" value="2" onchange="selectQuizAnswer(4, 2)">
+                    <span><strong>C.</strong> Очистится корзина рабочего стола</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_4" value="3" onchange="selectQuizAnswer(4, 3)">
+                    <span><strong>D.</strong> Отключится только звук в колонках</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">csrss.exe помечен ядром как критический процесс — его завершение немедленно вызывает BSOD.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">6. Зачем в Диспетчере задач и Мониторе ресурсов нужна функция «Анализ цепочки ожидания» (Analyze Wait Chain)?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_5" value="0" onchange="selectQuizAnswer(5, 0)">
+                    <span><strong>A.</strong> Для измерения скорости Wi-Fi</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_5" value="1" onchange="selectQuizAnswer(5, 1)">
+                    <span><strong>B.</strong> Для дефрагментации жёсткого диска</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_5" value="2" onchange="selectQuizAnswer(5, 2)">
+                    <span><strong>C.</strong> Чтобы узнать, какой другой процесс блокирует зависшую программу</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_5" value="3" onchange="selectQuizAnswer(5, 3)">
+                    <span><strong>D.</strong> Для обновления драйвера видеокарты</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Цепочка ожидания показывает, ответа от какого процесса ждёт зависшее приложение.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">7. Какой путь является правильным для подлинной оболочки рабочего стола explorer.exe?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_6" value="0" onchange="selectQuizAnswer(6, 0)">
+                    <span><strong>A.</strong> C:\Windows\System32\drivers\explorer.exe</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_6" value="1" onchange="selectQuizAnswer(6, 1)">
+                    <span><strong>B.</strong> C:\Windows\explorer.exe</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_6" value="2" onchange="selectQuizAnswer(6, 2)">
+                    <span><strong>C.</strong> C:\Users\Admin\AppData\explorer.exe</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_6" value="3" onchange="selectQuizAnswer(6, 3)">
+                    <span><strong>D.</strong> C:\ProgramData\explorer.exe</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">В отличие от большинства системных служб, explorer.exe лежит прямо в каталоге C:\Windows.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">8. Почему при обнаружении майнера с дочерними воркерами важно использовать taskkill /PID &lt;id&gt; /T /F?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_7" value="0" onchange="selectQuizAnswer(7, 0)">
+                    <span><strong>A.</strong> Ключ /T уменьшает яркость экрана</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_7" value="1" onchange="selectQuizAnswer(7, 1)">
+                    <span><strong>B.</strong> Ключ /T запускает антивирус</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_7" value="2" onchange="selectQuizAnswer(7, 2)">
+                    <span><strong>C.</strong> Ключ /T перезагружает маршрутизатор</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_7" value="3" onchange="selectQuizAnswer(7, 3)">
+                    <span><strong>D.</strong> Ключ /T завершает родительский процесс вместе со всеми дочерними (деревом)</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Если снять только один процесс без /T, родитель или сторожевой процесс может мгновенно перезапустить майнер.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">9. За что отвечает подлинный системный процесс dwm.exe?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_8" value="0" onchange="selectQuizAnswer(8, 0)">
+                    <span><strong>A.</strong> За проверку орфографии в Word</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_8" value="1" onchange="selectQuizAnswer(8, 1)">
+                    <span><strong>B.</strong> За аппаратное ускорение и отрисовку окон рабочего стола (Desktop Window Manager)</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_8" value="2" onchange="selectQuizAnswer(8, 2)">
+                    <span><strong>C.</strong> За работу принтеров и сканеров</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_8" value="3" onchange="selectQuizAnswer(8, 3)">
+                    <span><strong>D.</strong> За шифрование флеш-накопителей</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">dwm.exe (Desktop Window Manager) отвечает за композицию и визуальные эффекты окон Windows.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">10. Какая команда PowerShell позволяет быстро вывести Топ-10 процессов по загрузке ЦП?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_9" value="0" onchange="selectQuizAnswer(9, 0)">
+                    <span><strong>A.</strong> Get-Process | Sort-Object CPU -Descending | Select-Object -First 10</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_9" value="1" onchange="selectQuizAnswer(9, 1)">
+                    <span><strong>B.</strong> Get-Service | Stop-Service</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_9" value="2" onchange="selectQuizAnswer(9, 2)">
+                    <span><strong>C.</strong> Format-Volume -DriveLetter C</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_9" value="3" onchange="selectQuizAnswer(9, 3)">
+                    <span><strong>D.</strong> Clear-RecycleBin -Force</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Конвейер Get-Process | Sort-Object CPU -Descending сортирует процессы от максимальной нагрузки ЦП.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">11. Как в аналогии Пары 12 соотносятся Диспетчер задач, resmon и perfmon?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_10" value="0" onchange="selectQuizAnswer(10, 0)">
+                    <span><strong>A.</strong> Все три — это текстовые редакторы</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_10" value="1" onchange="selectQuizAnswer(10, 1)">
+                    <span><strong>B.</strong> resmon — это архиватор, а perfmon — браузер</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_10" value="2" onchange="selectQuizAnswer(10, 2)">
+                    <span><strong>C.</strong> Диспетчер задач — это ЭКГ, а perfmon — градусник</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_10" value="3" onchange="selectQuizAnswer(10, 3)">
+                    <span><strong>D.</strong> Диспетчер задач — градусник, resmon — стетоскоп, perfmon — кардиограмма (ЭКГ)</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">resmon детально «прослушивает» систему в моменте, а perfmon записывает долгую «кардиограмму» метрик.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">12. Какой раздел в Мониторе ресурсов (resmon.exe) позволяет найти процесс, блокирующий удаление файла?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_11" value="0" onchange="selectQuizAnswer(11, 0)">
+                    <span><strong>A.</strong> Службы (Services)</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_11" value="1" onchange="selectQuizAnswer(11, 1)">
+                    <span><strong>B.</strong> Сетевые интерфейсы</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_11" value="2" onchange="selectQuizAnswer(11, 2)">
+                    <span><strong>C.</strong> Связанные дескрипторы (Associated Handles) на вкладке ЦП</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_11" value="3" onchange="selectQuizAnswer(11, 3)">
+                    <span><strong>D.</strong> Аппаратные ошибки памяти</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Поиск по имени файла в Associated Handles мгновенно показывает процесс и PID, удерживающий файл.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">13. О чём свидетельствует устойчивое значение Avg. Disk Queue Length (Длина очереди диска) выше 2.0?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_12" value="0" onchange="selectQuizAnswer(12, 0)">
+                    <span><strong>A.</strong> Дисковая подсистема перегружена и не успевает обрабатывать запросы I/O</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_12" value="1" onchange="selectQuizAnswer(12, 1)">
+                    <span><strong>B.</strong> На диске полностью отсутствуют файлы</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_12" value="2" onchange="selectQuizAnswer(12, 2)">
+                    <span><strong>C.</strong> Процессор перешёл в спящий режим</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_12" value="3" onchange="selectQuizAnswer(12, 3)">
+                    <span><strong>D.</strong> Отключён сетевой кабель Ethernet</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Устойчивая очередь &gt; 2 запросов на один шпиндель/накопитель указывает на узкое место диска.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">14. Какую уникальную информацию показывает вкладка «Сеть» в resmon.exe в отличие от обычного Диспетчера задач?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_13" value="0" onchange="selectQuizAnswer(13, 0)">
+                    <span><strong>A.</strong> Только общий процент загрузки Wi-Fi</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_13" value="1" onchange="selectQuizAnswer(13, 1)">
+                    <span><strong>B.</strong> Точные удалённые IP-адреса, порты и объём трафика для каждого PID</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_13" value="2" onchange="selectQuizAnswer(13, 2)">
+                    <span><strong>C.</strong> Пароль от домашнего роутера</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_13" value="3" onchange="selectQuizAnswer(13, 3)">
+                    <span><strong>D.</strong> Длину оптоволоконного кабеля провайдера</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">resmon раскрывает конкретные TCP-подключения (удалённый IP и порт) по каждому процессу.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">15. Что такое Data Collector Set (Группа сборщиков данных) в Системном мониторе perfmon.exe?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_14" value="0" onchange="selectQuizAnswer(14, 0)">
+                    <span><strong>A.</strong> Папка с обоями рабочего стола</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_14" value="1" onchange="selectQuizAnswer(14, 1)">
+                    <span><strong>B.</strong> Список установленных игр</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_14" value="2" onchange="selectQuizAnswer(14, 2)">
+                    <span><strong>C.</strong> Утилита для сжатия ZIP-архивов</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_14" value="3" onchange="selectQuizAnswer(14, 3)">
+                    <span><strong>D.</strong> Настроенный шаблон для автоматической записи счётчиков производительности в журнал за заданное время</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Data Collector Set позволяет записывать выбранные счётчики в .blg/.csv файлы по расписанию или на заданную длительность.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">16. Какой точный счётчик perfmon отвечает за суммарную загрузку процессора в процентах?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_15" value="0" onchange="selectQuizAnswer(15, 0)">
+                    <span><strong>A.</strong> \Memory\Pages/sec</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_15" value="1" onchange="selectQuizAnswer(15, 1)">
+                    <span><strong>B.</strong> \Network Interface\Bytes Total/sec</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_15" value="2" onchange="selectQuizAnswer(15, 2)">
+                    <span><strong>C.</strong> \Processor(_Total)\% Processor Time</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_15" value="3" onchange="selectQuizAnswer(15, 3)">
+                    <span><strong>D.</strong> \System\Processes</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">\Processor(_Total)\% Processor Time измеряет общую занятость всех логических ядер ЦП.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">17. Какой счётчик perfmon используют для контроля оставшегося объёма свободной оперативной памяти?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_16" value="0" onchange="selectQuizAnswer(16, 0)">
+                    <span><strong>A.</strong> \Memory\Available MBytes</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_16" value="1" onchange="selectQuizAnswer(16, 1)">
+                    <span><strong>B.</strong> \Processor(_Total)\Interrupts/sec</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_16" value="2" onchange="selectQuizAnswer(16, 2)">
+                    <span><strong>C.</strong> \PhysicalDisk(_Total)\% Idle Time</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_16" value="3" onchange="selectQuizAnswer(16, 3)">
+                    <span><strong>D.</strong> \TCPv4\Connections Active</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">\Memory\Available MBytes показывает объём ОЗУ в мегабайтах, доступный новым процессам.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">18. Какая консольная утилита Windows создаёт и запускает группы сборщиков данных perfmon из командной строки?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_17" value="0" onchange="selectQuizAnswer(17, 0)">
+                    <span><strong>A.</strong> ping</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_17" value="1" onchange="selectQuizAnswer(17, 1)">
+                    <span><strong>B.</strong> tracert</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_17" value="2" onchange="selectQuizAnswer(17, 2)">
+                    <span><strong>C.</strong> diskpart</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_17" value="3" onchange="selectQuizAnswer(17, 3)">
+                    <span><strong>D.</strong> logman</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">logman create counter / logman start управляют сборщиками данных perfmon из CLI.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">19. Какая консольная команда выводит все активные сетевые порты вместе с PID процессов-владельцев?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_18" value="0" onchange="selectQuizAnswer(18, 0)">
+                    <span><strong>A.</strong> ipconfig /flushdns</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_18" value="1" onchange="selectQuizAnswer(18, 1)">
+                    <span><strong>B.</strong> netstat -ano</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_18" value="2" onchange="selectQuizAnswer(18, 2)">
+                    <span><strong>C.</strong> hostname</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_18" value="3" onchange="selectQuizAnswer(18, 3)">
+                    <span><strong>D.</strong> ver</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Ключ -o в netstat -ano добавляет столбец PID для сопоставления соединения с процессом.</div>
+          </div>
+        
+          <div class="quiz-item">
+            <div class="quiz-q">20. Зачем в Data Collector Set задают интервал опроса (Sample Interval), например 5 или 15 секунд?</div>
+            <div class="quiz-options">
+              
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_19" value="0" onchange="selectQuizAnswer(19, 0)">
+                    <span><strong>A.</strong> Чтобы удалить старые драйверы</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_19" value="1" onchange="selectQuizAnswer(19, 1)">
+                    <span><strong>B.</strong> Чтобы изменить частоту обновления монитора</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_19" value="2" onchange="selectQuizAnswer(19, 2)">
+                    <span><strong>C.</strong> Чтобы сбалансировать точность графика и нагрузку/размер лог-файла</span>
+                  </label>
+                
+                  <label class="quiz-opt ">
+                    <input type="radio" name="q_19" value="3" onchange="selectQuizAnswer(19, 3)">
+                    <span><strong>D.</strong> Чтобы отключить брандмауэр Windows</span>
+                  </label>
+                
+            </div>
+            <div class="quiz-expl ">Слишком частый опрос создаёт большие логи и лишнюю нагрузку, а 5–15 сек дают оптимальную точность.</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button type="button" class="btn btn-primary" onclick="gradeQuiz()" data-i18n="quizCheckBtn">✓ Проверить тест</button>
+          <button type="button" class="btn" onclick="resetQuiz()" data-i18n="quizResetBtn">↻ Сбросить</button>
+          <button type="button" class="btn btn-outline-primary" onclick="switchTab(5)" data-i18n="goToReportBtn">Перейти к отчету →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 5: REPORT & SUBMISSION
+         ====================================================================== -->
+    <section id="tab-5" class="tab-panel active">
+      <div class="card">
+        <span class="section-tag" data-i18n="repTag">Индивидуальный отчет • Сдача работы</span>
+        <h2 data-i18n="repTitle">Отчет по лабораторной работе 11–12</h2>
+        <p data-i18n="repIntro">Заполните данные студента и практические задания. Статусы тренажеров и балл за итоговый тест подставляются автоматически.</p>
+
+        <!-- Auto-populated Status Cards -->
+        <div class="grid-3" style="margin-bottom:18px;">
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repSim1Lbl">Практика 11 (Диспетчер задач)</div>
+            <div class="stat-value" id="rep-sim1-val" style="color:var(--primary);">Выполнено (3/3)</div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repSim2Lbl">Практика 12 (resmon &amp; perfmon)</div>
+            <div class="stat-value" id="rep-sim2-val" style="color:var(--secondary);">Не выполнено (0/3)</div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repQuizLbl">Итоговый тест (20 вопросов)</div>
+            <div class="stat-value" id="rep-quiz-val" style="color:var(--emerald);">—</div>
+          </div>
+        </div>
+
+        <!-- Student Details (16px inputs) -->
+        <div class="grid-3">
+          <div class="form-group">
+            <label class="form-label" for="stu-name" data-i18n="lblName">ФИО студента</label>
+            <input type="text" id="stu-name" class="form-input" oninput="saveReportFields()" placeholder="Иванов Иван Иванович">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="stu-group" data-i18n="lblGroup">Группа</label>
+            <input type="text" id="stu-group" class="form-input" oninput="saveReportFields()" placeholder="ИС-31">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="stu-date" data-i18n="lblDate">Дата выполнения</label>
+            <input type="date" id="stu-date" class="form-input" oninput="saveReportFields()">
+          </div>
+        </div>
+
+        <!-- Reflection / Homework Fields (16px textareas) -->
+        <div class="form-group">
+          <label class="form-label" for="ans-p11" data-i18n="lblAns11">ТОП-10 системных процессов Windows и признаки их подлинности (Пара 11)</label>
+          <textarea id="ans-p11" class="form-textarea" oninput="saveReportFields()" placeholder="1. csrss.exe — C:\Windows\System32 — подпись Microsoft...
+2. lsass.exe — C:\Windows\System32 — родитель wininit.exe..." style="height: 93px;"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ans-p12" data-i18n="lblAns12">Настройка Data Collector Set в perfmon на 5 минут и выводы по диагностике (Пара 12)</label>
+          <textarea id="ans-p12" class="form-textarea" oninput="saveReportFields()" placeholder="Счётчики: \Processor(_Total)\% Processor Time, \Memory\Available MBytes. Длительность: 5 мин..."></textarea>
+        </div>
+
+        <!-- Export Buttons (min-height 44px) -->
+        <div class="report-actions">
+          <button type="button" class="btn btn-primary" onclick="copyReportText()" data-i18n="btnCopyRep">📋 Скопировать текст отчета (для iOS / мессенджеров)</button>
+          <button type="button" class="btn btn-outline-primary" onclick="downloadReportHtml()" data-i18n="btnDlRep">⬇ Скачать отчет (.html)</button>
+          <button type="button" class="btn" onclick="window.print()" data-i18n="btnPrintRep">🖨 Печать / Сохранить в PDF</button>
+        </div>
+
+        <!-- Dedicated iPhone Safari Tip -->
+        <div class="callout warning no-print" style="margin-top:18px; margin-bottom:0;">
+          <div class="callout-title" data-i18n="iosTipTitle">📱 Памятка для iPhone (Safari): сохранение в PDF или копирование</div>
+          <p data-i18n="iosTipText" style="margin-bottom:0; font-size:0.9rem;">Нажмите «Печать / Сохранить в PDF» (или кнопку Поделиться внизу Safari → Напечатать). На экране предпросмотра разведите двумя пальцами (жест зума) по миниатюре страницы — она откроется как PDF. Затем нажмите Поделиться → Сохранить в Файлы. Либо нажмите «Скопировать текст отчета» и вставьте его прямо в LMS или мессенджер.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ========================================================================
+       STANDALONE VANILLA JAVASCRIPT
+       ======================================================================== -->
+  <script id="spo-main-script">
+    'use strict';
+
+    /* ------------------------------------------------------------------------
+       1. GLOBAL STATE & PERSISTENCE
+       ------------------------------------------------------------------------ */
+    const KEY_LANG = 'spo_lang';
+    const KEY_THEME = 'spo_theme';
+    const KEY_REPORT = 'spo_lab11_12_report';
+
+    let currentLang = localStorage.getItem(KEY_LANG) === 'kz' ? 'kz' : 'ru';
+    let currentTheme = localStorage.getItem(KEY_THEME) === 'dark' ? 'dark' : 'light';
+
+    let quizScore = null; // { correct, total }
+    let quizGraded = false;
+
+    /* ------------------------------------------------------------------------
+       2. FULL BILINGUAL DICTIONARY (RU & KZ)
+       ------------------------------------------------------------------------ */
+    const I18N = {
+      ru: {
+        backLink: '← Все лабы',
+        courseBadge: 'СПО • Пары 11–12',
+        downloadHtmlBtn: '⬇ Скачать .html',
+        portalTitle: 'Лабораторная работа 11–12: Диспетчер задач, resmon и perfmon',
+        portalSubtitle: 'Системное программное обеспечение • Индивидуальный интерактивный практикум',
+        tab1: '1. Полная лекция',
+        tab2: '2. Пара 11',
+        tab3: '3. Пара 12',
+        tab4: '4. Итоговый тест',
+        tab5: '5. Отчет и Сдача',
+
+        p11Tag: 'Пара 11 • 2 часа',
+        p11Title: 'Расследования в Диспетчере задач: поиск ресурсоемких программ и утечек',
+        p11Intro: 'Диспетчер задач Windows (taskmgr.exe, сочетание Ctrl + Shift + Esc) — это инструмент первой линии для диагностики «тормозов», зависаний и скрытой вредоносной активности. Он показывает потребление процессора, памяти, диска и сети в разрезе каждого процесса.',
+        p11AnalogyTitle: '🏢 Жизненная аналогия: «Коммунальный счетчик в квартире»',
+        p11AnalogyText: 'Представьте компьютер как квартиру с четырьмя счетчиками. ЦП (CPU) — это электричество: если счетчик крутится на 100%, кто-то включил «обогреватель» (скрытый майнер или бесконечный цикл). ОЗУ (RAM) — это вода: если уровень постоянно растёт и не падает, значит «сорвало кран» (утечка памяти / Memory Leak). Диск и Сеть — это трубы: если они забиты на 100%, вся система встаёт в очередь и замирает.',
+        svgCpu: '⚡ ЦП (Электричество)', svgCpuS: 'Вычисления, потоки',
+        svgRam: '💧 ОЗУ (Вода)', svgRamS: 'Working Set / Commit',
+        svgDisk: '🧱 Диск (Трубы I/O)', svgDiskS: 'Очередь чтения/записи',
+        svgNet: '🌐 Сеть (Канал)', svgNetS: 'TCP/UDP сокеты, пулы',
+        svgTm: 'ДИСПЕТЧЕР ЗАДАЧ', svgTmSub: 'Поиск аномалий и PID',
+        svgAn1: '⛏ Скрытый майнер', svgAn1s: 'CPU 70-100%, путь AppData\\Temp, дочерние PID',
+        svgAn2: '🚰 Утечка памяти (Memory Leak)', svgAn2s: 'ОЗУ постоянно растёт и не освобождается',
+        svgAn3: '⛓ Цепочка ожидания (Wait Chain)', svgAn3s: 'Процесс А завис, т.к. ждёт ответа от Б',
+        anom1T: '⛏ Скрытый майнер',
+        anom1D: 'Маскируется под системный файл (например, svchost_update.exe), но лежит в AppData\\Temp. Загружает ЦП/GPU, открывает сеть к пулу и часто «прячется» при открытии Диспетчера задач. Снимать нужно всё дерево процессов (/T).',
+        anom2T: '🚰 Утечка памяти (Memory Leak)',
+        anom2D: 'Программа выделяет оперативную память (Commit Size / Working Set) и забывает её освобождать. Постепенно съедается вся RAM, начинается свопинг на диск и система зависает.',
+        anom3T: '⛓ Цепочка ожидания (Wait Chain)',
+        anom3D: 'Взаимная блокировка (Deadlock): программа А («Не отвечает») ждёт ресурс или ответ от процесса Б (например, спулера печати). Анализ цепочки ожидания позволяет снять только Б и спасти несохранённые данные в А!',
+        sysTop10Title: 'Чек-лист подлинности ТОП-10 системных процессов Windows',
+        thProc: 'Процесс', thPath: 'Подлинный путь', thParent: 'Родитель / Подпись', thRole: 'Назначение',
+
+        p12Tag: 'Пара 12 • 2 часа',
+        p12Title: 'Монитор ресурсов (resmon) и Системный монитор (perfmon): глубокая диагностика',
+        p12Intro: 'Когда базовых процентов в Диспетчере задач недостаточно, системный инженер переходит к двум профессиональным инструментам Windows: Монитору ресурсов (resmon.exe) и Системному монитору (perfmon.exe).',
+        p12AnalogyTitle: '🩺 Жизненная аналогия: «Стетоскоп и кардиограмма врача»',
+        p12AnalogyText: 'Если Диспетчер задач — это обычный градусник (показывает, что «температура 95%»), то resmon.exe — это стетоскоп: он в реальном времени слышит, какой именно файл прямо сейчас пишется на диск, какой процесс заблокировал документ (Associated Handles) и с каким внешним IP-адресом общается программа. А perfmon.exe — это кардиограмма (ЭКГ): он записывает точные счётчики в журнал на протяжении минут или часов через Data Collector Set, чтобы поймать плавающую проблему.',
+        rm1T: '🔓 Связанные дескрипторы (Associated Handles)',
+        rm1D: 'На вкладке «ЦП» в resmon можно ввести имя файла (например, Отчет.xlsx), который не удаляется с ошибкой «занят другим процессом», и мгновенно найти PID процесса-блокировщика.',
+        rm2T: '📊 Очередь диска (Disk Queue Length)',
+        rm2D: 'Показывает число запросов ввода-вывода, ждущих обслуживания диском. Устойчивое значение > 2.0 означает узкое место дисковой подсистемы.',
+        rm3T: '📈 Счётчики perfmon',
+        rm3D: 'Базовый набор для мониторинга: \\Processor(_Total)\\% Processor Time, \\Memory\\Available MBytes и \\PhysicalDisk(_Total)\\Avg. Disk Queue Length.',
+        compToolsTitle: 'Сравнение инструментов диагностики Windows',
+        thTool: 'Инструмент', thPurpose: 'Назначение', thDepth: 'Глубина данных', thHistory: 'Запись истории', thUseCase: 'Лучший сценарий',
+
+        sim1Tag: 'Интерактивный тренажер 1 • Пара 11',
+        sim1Title: 'Квест «Тормозит компьютер бухгалтера» (Диспетчер задач)',
+        sim1Desc: 'Компьютер бухгалтера почти не реагирует: ЦП на 96%, память переполнена, а Excel с несохранённым отчётом завис. Проведите расследование, не трогая подлинные системные процессы, и устраните все 3 инцидента.',
+        btnReset: '↻ Сбросить стенд',
+        gCpu: '⚡ ЦП (CPU)', gRam: '💧 ОЗУ (RAM)', gDisk: '🧱 Диск (Disk)', gNet: '🌐 Сеть (Network)',
+        sim1Prog: 'Устранено инцидентов:',
+        tmColName: 'Процесс', tmColDisk: 'Диск', tmColNet: 'Сеть', tmColStatus: 'Статус', tmColAct: 'Действия',
+        cli11Title: '⌨️ Реальные команды Windows (PowerShell / CMD) для Пары 11',
+        prac11Title: '📝 Индивидуальное практическое задание (Пара 11)',
+        prac11Desc: 'Составьте ТОП-10 стандартных системных процессов Windows (csrss.exe, lsass.exe, dwm.exe, explorer.exe, svchost.exe, services.exe, smss.exe, wininit.exe, winlogon.exe, spoolsv.exe) с указанием их подлинного пути, цифровой подписи и признаков подделки. Оформите результат во вкладке «5. Отчет и Сдача».',
+        goToReportBtn: 'Перейти к отчету →',
+
+        sim2Tag: 'Интерактивный тренажер 2 • Пара 12',
+        sim2Title: 'Монитор ресурсов (resmon.exe) и Системный монитор (perfmon.exe)',
+        sim2Prog: 'Выполнено задач практикума:',
+        resmonTitle: '🩺 Панель A: Симулятор Resource Monitor (resmon.exe)',
+        rmTabCpu: '1. ЦП / Связанные дескрипторы',
+        rmTabDisk: '2. Диск (Очередь диска)',
+        rmTabNet: '3. Сеть (TCP/IP)',
+        btnTryDel: '🗑 Попробовать удалить файл',
+        lblHandleSearch: 'Поиск связанных дескрипторов (Associated Handles):',
+        rmColProc: 'Процесс', rmColHandle: 'Открытый дескриптор (Файл)',
+        lblDiskQueue: 'Средняя длина очереди диска (Avg. Disk Queue Length):',
+        rmColFile: 'Файл на диске', rmColWrite: 'Запись / Чтение',
+        rmColIp: 'Удалённый IP : Порт', rmColTraffic: 'Отправка (KB/s)',
+        perfTitle: '📈 Панель B: Конструктор Data Collector Set (perfmon.exe)',
+        perfDesc: 'Настройте сборщик данных на 5 минут (300 сек) для отслеживания загрузки ЦП и свободной оперативной памяти. Выберите ровно 2 нужных счётчика, задайте параметры и запустите ускоренную симуляцию кардиограммы.',
+        lblPerfDur: 'Длительность сбора (минуты):',
+        lblPerfInt: 'Интервал опроса (Sample Interval):',
+        btnPerfRun: '▶ Запустить сбор (ускоренная симуляция)',
+        cli12Title: '⌨️ Реальные команды Windows (resmon / perfmon / logman) для Пары 12',
+
+        quizTag: 'Итоговый контроль • 20 вопросов',
+        quizTitle: 'Тест по парам 11 и 12 (Диспетчер задач, resmon и perfmon)',
+        quizCheckBtn: '✓ Проверить тест',
+        quizResetBtn: '↻ Сбросить',
+
+        repTag: 'Индивидуальный отчет • Сдача работы',
+        repTitle: 'Отчет по лабораторной работе 11–12',
+        repIntro: 'Заполните данные студента и практические задания. Статусы тренажеров и балл за итоговый тест подставляются автоматически.',
+        repSim1Lbl: 'Практика 11 (Диспетчер задач)',
+        repSim2Lbl: 'Практика 12 (resmon & perfmon)',
+        repQuizLbl: 'Итоговый тест (20 вопросов)',
+        lblName: 'ФИО студента',
+        lblGroup: 'Группа',
+        lblDate: 'Дата выполнения',
+        lblAns11: 'ТОП-10 системных процессов Windows и признаки их подлинности (Пара 11)',
+        lblAns12: 'Настройка Data Collector Set в perfmon на 5 минут и выводы по диагностике (Пара 12)',
+        btnCopyRep: '📋 Скопировать текст отчета (для iOS / мессенджеров)',
+        btnDlRep: '⬇ Скачать отчет (.html)',
+        btnPrintRep: '🖨 Печать / Сохранить в PDF',
+        iosTipTitle: '📱 Памятка для iPhone (Safari): сохранение в PDF или копирование',
+        iosTipText: 'Нажмите «Печать / Сохранить в PDF» (или кнопку Поделиться внизу Safari → Напечатать). На экране предпросмотра разведите двумя пальцами (жест зума) по миниатюре страницы — она откроется как PDF. Затем нажмите Поделиться → Сохранить в Файлы. Либо нажмите «Скопировать текст отчета» и вставьте его прямо в LMS или мессенджер.',
+
+        copyBtn: 'Копировать',
+        toastCopied: 'Скопировано в буфер обмена!',
+        toastPortalSaved: 'Файл spo_lab_11_12.html скачан!',
+        toastRepSaved: 'Отчет (.html) скачан!',
+        doneText: 'Выполнено',
+        notDoneText: 'Не выполнено'
+      },
+      kz: {
+        backLink: '← Барлық лабтар',
+        courseBadge: 'ЖБҚ • 11–12 жұптар',
+        downloadHtmlBtn: '⬇ .html жүктеу',
+        portalTitle: 'Зертханалық жұмыс 11–12: Тапсырмалар диспетчері, resmon және perfmon',
+        portalSubtitle: 'Жүйелік бағдарламалық қамтамасыз ету • Жеке интерактивті практикум',
+        tab1: '1. Толық дәріс',
+        tab2: '2. 11-жұп',
+        tab3: '3. 12-жұп',
+        tab4: '4. Қорытынды тест',
+        tab5: '5. Есеп және Тапсыру',
+
+        p11Tag: '11-жұп • 2 сағат',
+        p11Title: 'Тапсырмалар диспетчеріндегі тергеулер: ресурсты көп қажет ететін бағдарламалар мен ағып кетулерді іздеу',
+        p11Intro: 'Windows Тапсырмалар диспетчері (taskmgr.exe, Ctrl + Shift + Esc) — компьютердің тежелуін, қатып қалуын және жасырын зиянды белсенділікті диагностикалаудың бірінші құралы. Ол әрбір процесс бойынша процессор, жад, диск және желі жүктемесін көрсетеді.',
+        p11AnalogyTitle: '🏢 Өмірлік аналогия: «Пәтердегі коммуналдық есептегіш»',
+        p11AnalogyText: 'Компьютерді төрт есептегіші бар пәтер деп елестетіңіз. ЦП (CPU) — бұл электр энергиясы: есептегіш 100%-да айналса, біреу «жылытқыш» қосқан (жасырын майнер немесе шексіз цикл). ОЗУ (RAM) — бұл су: деңгейі үздіксіз өсіп, түспесе — «кран жарылған» (жадтың ағып кетуі / Memory Leak). Диск пен Желі — бұл құбырлар: олар 100% бітелсе, бүкіл жүйе кезекке тұрып қатып қалады.',
+        svgCpu: '⚡ ЦП (Электр энергиясы)', svgCpuS: 'Есептеулер, ағындар',
+        svgRam: '💧 ОЗУ (Су)', svgRamS: 'Working Set / Commit',
+        svgDisk: '🧱 Диск (I/O құбырлары)', svgDiskS: 'Оқу/жазу кезегі',
+        svgNet: '🌐 Желі (Арна)', svgNetS: 'TCP/UDP сокеттер, пулдар',
+        svgTm: 'ТАПСЫРМАЛАР ДИСПЕТЧЕРІ', svgTmSub: 'Аномалия мен PID іздеу',
+        svgAn1: '⛏ Жасырын майнер', svgAn1s: 'CPU 70-100%, AppData\\Temp жолы, еншілес PID',
+        svgAn2: '🚰 Жадтың ағып кетуі (Memory Leak)', svgAn2s: 'ОЗУ үздіксіз өседі және босатылмайды',
+        svgAn3: '⛓ Күту тізбегі (Wait Chain)', svgAn3s: 'А процесі Б жауабын күтіп қатып қалды',
+        anom1T: '⛏ Жасырын майнер',
+        anom1D: 'Жүйелік файл ретінде бүркемеленеді (мысалы, svchost_update.exe), бірақ AppData\\Temp ішінде орналасады. ЦП/GPU-ды жүктеп, пулға желі ашады. Бүкіл процестер ағашын (/T) аяқтау қажет.',
+        anom2T: '🚰 Жадтың ағып кетуі (Memory Leak)',
+        anom2D: 'Бағдарлама жедел жадты (Commit Size / Working Set) бөліп алады, бірақ босатпайды. Біртіндеп бүкіл RAM толып, дискіге свопинг басталып жүйе тежеледі.',
+        anom3T: '⛓ Күту тізбегі (Wait Chain)',
+        anom3D: 'Өзара бұғатталу (Deadlock): А бағдарламасы («Жауап бермейді») Б процесінің ресурсын күтеді. Күту тізбегін талдау арқылы тек Б-ны аяқтап, А ішіндегі сақталмаған деректерді құтқаруға болады!',
+        sysTop10Title: 'Windows-тың ТОП-10 жүйелік процестерінің түпнұсқалығын тексеру чек-листі',
+        thProc: 'Процесс', thPath: 'Түпнұсқа жолы', thParent: 'Ата-анасы / Қолтаңба', thRole: 'Мақсаты',
+
+        p12Tag: '12-жұп • 2 сағат',
+        p12Title: 'Ресурстар мониторы (resmon) және Жүйелік монитор (perfmon): терең диагностика',
+        p12Intro: 'Тапсырмалар диспетчерінің базалық пайыздары жеткіліксіз болғанда, жүйелік инженер Windows-тың екі кәсіби құралына өтеді: Ресурстар мониторы (resmon.exe) және Жүйелік монитор (perfmon.exe).',
+        p12AnalogyTitle: '🩺 Өмірлік аналогия: «Дәрігердің стетоскопы мен кардиограммасы»',
+        p12AnalogyText: 'Егер Тапсырмалар диспетчері қарапайым градусник болса («температура 95%»), онда resmon.exe — бұл стетоскоп: ол нақты уақытта дискіге дәл қай файл жазылып жатқанын, құжатты қай процесс бұғаттағанын (Associated Handles) және бағдарлама қай IP-мен байланысқанын көрсетеді. Ал perfmon.exe — бұл кардиограмма (ЭКГ): ол Data Collector Set арқылы минуттар мен сағаттар бойы нақты есептегіштерді журналға жазады.',
+        rm1T: '🔓 Байланысты дескрипторлар (Associated Handles)',
+        rm1D: 'resmon ішіндегі «ЦП» қойындысында өшірілмейтін файл атауын (мысалы, Отчет.xlsx) енгізіп, оны бұғаттаған процестің PID нөмірін лезде табуға болады.',
+        rm2T: '📊 Диск кезегі (Disk Queue Length)',
+        rm2D: 'Дискінің қызмет көрсетуін күтіп тұрған енгізу-шығару сұраныстарының санын көрсетеді. Тұрақты > 2.0 мәні дискілік ішкі жүйенің тар жерін білдіреді.',
+        rm3T: '📈 perfmon есептегіштері',
+        rm3D: 'Мониторингтің базалық жинағы: \\Processor(_Total)\\% Processor Time, \\Memory\\Available MBytes және \\PhysicalDisk(_Total)\\Avg. Disk Queue Length.',
+        compToolsTitle: 'Windows диагностика құралдарын салыстыру',
+        thTool: 'Құрал', thPurpose: 'Мақсаты', thDepth: 'Деректер тереңдігі', thHistory: 'Тарихты жазу', thUseCase: 'Ең тиімді сценарий',
+
+        sim1Tag: 'Интерактивті тренажер 1 • 11-жұп',
+        sim1Title: 'Квест «Бухгалтердің компьютері тежелуде» (Тапсырмалар диспетчері)',
+        sim1Desc: 'Бухгалтердің компьютері әрең жұмыс істейді: ЦП 96%, жад толып кеткен, ал сақталмаған есебі бар Excel қатып қалды. Түпнұсқа жүйелік процестерге тиіспей тергеу жүргізіп, барлық 3 оқиғаны шешіңіз.',
+        btnReset: '↻ Стендті қайта бастау',
+        gCpu: '⚡ ЦП (CPU)', gRam: '💧 ОЗУ (RAM)', gDisk: '🧱 Диск (Disk)', gNet: '🌐 Желі (Network)',
+        sim1Prog: 'Шешілген оқиғалар:',
+        tmColName: 'Процесс', tmColDisk: 'Диск', tmColNet: 'Желі', tmColStatus: 'Күйі', tmColAct: 'Әрекеттер',
+        cli11Title: '⌨️ 11-жұпқа арналған нақты Windows командалары (PowerShell / CMD)',
+        prac11Title: '📝 Жеке практикалық тапсырма (11-жұп)',
+        prac11Desc: 'Windows-тың ТОП-10 стандартты жүйелік процестерін (csrss.exe, lsass.exe, dwm.exe, explorer.exe, svchost.exe, services.exe, smss.exe, wininit.exe, winlogon.exe, spoolsv.exe) олардың түпнұсқа жолы, цифрлық қолтаңбасы және жалған белгілерімен құрастырыңыз. Нәтижені «5. Есеп және Тапсыру» қойындысында толтырыңыз.',
+        goToReportBtn: 'Есепке өту →',
+
+        sim2Tag: 'Интерактивті тренажер 2 • 12-жұп',
+        sim2Title: 'Ресурстар мониторы (resmon.exe) және Жүйелік монитор (perfmon.exe)',
+        sim2Prog: 'Орындалған практикум міндеттері:',
+        resmonTitle: '🩺 А панелі: Resource Monitor (resmon.exe) симуляторы',
+        rmTabCpu: '1. ЦП / Байланысты дескрипторлар',
+        rmTabDisk: '2. Диск (Диск кезегі)',
+        rmTabNet: '3. Желі (TCP/IP)',
+        btnTryDel: '🗑 Файлды жойып көру',
+        lblHandleSearch: 'Байланысты дескрипторларды іздеу (Associated Handles):',
+        rmColProc: 'Процесс', rmColHandle: 'Ашық дескриптор (Файл)',
+        lblDiskQueue: 'Диск кезегінің орташа ұзындығы (Avg. Disk Queue Length):',
+        rmColFile: 'Дискідегі файл', rmColWrite: 'Жазу / Оқу',
+        rmColIp: 'Қашықтағы IP : Порт', rmColTraffic: 'Жіберу (KB/s)',
+        perfTitle: '📈 B панелі: Data Collector Set конструкторы (perfmon.exe)',
+        perfDesc: 'ЦП жүктемесі мен бос жедел жадты бақылау үшін 5 минутқа (300 сек) деректер жинағышын баптаңыз. Дәл 2 қажетті есептегішті таңдап, жеделдетілген кардиограмма симуляциясын іске қосыңыз.',
+        lblPerfDur: 'Жинау ұзақтығы (минут):',
+        lblPerfInt: 'Сұрау аралығы (Sample Interval):',
+        btnPerfRun: '▶ Жинауды бастау (жеделдетілген симуляция)',
+        cli12Title: '⌨️ 12-жұпқа арналған нақты Windows командалары (resmon / perfmon / logman)',
+
+        quizTag: 'Қорытынды бақылау • 20 сұрақ',
+        quizTitle: '11 және 12-жұптар бойынша тест (Тапсырмалар диспетчері, resmon және perfmon)',
+        quizCheckBtn: '✓ Тестті тексеру',
+        quizResetBtn: '↻ Қайта бастау',
+
+        repTag: 'Жеке есеп • Жұмысты тапсыру',
+        repTitle: '11–12 зертханалық жұмыс бойынша есеп',
+        repIntro: 'Студент деректерін және практикалық тапсырмаларды толтырыңыз. Тренажерлер күйі мен қорытынды тест ұпайы автоматты түрде қойылады.',
+        repSim1Lbl: '11-жұп практикасы (Тапсырмалар диспетчері)',
+        repSim2Lbl: '12-жұп практикасы (resmon & perfmon)',
+        repQuizLbl: 'Қорытынды тест (20 сұрақ)',
+        lblName: 'Студенттің аты-жөні',
+        lblGroup: 'Тобы',
+        lblDate: 'Орындау күні',
+        lblAns11: 'Windows-тың ТОП-10 жүйелік процестері және түпнұсқалық белгілері (11-жұп)',
+        lblAns12: 'perfmon-да 5 минутқа Data Collector Set баптау және диагностика қорытындылары (12-жұп)',
+        btnCopyRep: '📋 Есеп мәтінін көшіру (iOS / мессенджерлер үшін)',
+        btnDlRep: '⬇ Есепті жүктеу (.html)',
+        btnPrintRep: '🖨 Басып шығару / PDF сақтау',
+        iosTipTitle: '📱 iPhone (Safari) жаднамасы: PDF сақтау немесе көшіру',
+        iosTipText: '«Басып шығару / PDF сақтау» батырмасын басыңыз (немесе Safari төменгі жағындағы Бөлісу → Басып шығару). Алдын ала қарау экранында бет миниатюрасын екі саусақпен созыңыз — ол PDF болып ашылады. Содан кейін Бөлісу → Файлдарға сақтау тармағын таңдаңыз. Немесе «Есеп мәтінін көшіру» арқылы LMS-ке қойыңыз.',
+
+        copyBtn: 'Көшіру',
+        toastCopied: 'Алмасу буферіне көшірілді!',
+        toastPortalSaved: 'spo_lab_11_12.html файлы жүктелді!',
+        toastRepSaved: 'Есеп (.html) жүктелді!',
+        doneText: 'Орындалды',
+        notDoneText: 'Орындалмады'
+      }
+    };
+
+    /* ------------------------------------------------------------------------
+       3. LECTURE TABLES DATA (TOP-10 SYSTEM PROCESSES & TOOLS COMPARISON)
+       ------------------------------------------------------------------------ */
+    const SYS_PROCS_DATA = [
+      { name: 'csrss.exe', path: 'C:\\Windows\\System32\\csrss.exe', parent: 'smss.exe (MS Sign)', ru: 'Подсистема Win32, консольные окна и критические потоки. Завершение ведёт к BSOD.', kz: 'Win32 ішкі жүйесі, консоль терезелері. Аяқтау BSOD-қа әкеледі.' },
+      { name: 'lsass.exe', path: 'C:\\Windows\\System32\\lsass.exe', parent: 'wininit.exe (MS Sign)', ru: 'Служба локальной безопасности: пароли, токены входа, политики безопасности.', kz: 'Жергілікті қауіпсіздік қызметі: құпиясөздер, кіру токендері.' },
+      { name: 'dwm.exe', path: 'C:\\Windows\\System32\\dwm.exe', parent: 'winlogon.exe (MS Sign)', ru: 'Диспетчер окон рабочего стола: аппаратное ускорение и отрисовка окон.', kz: 'Жұмыс үстелі терезелерінің диспетчері: аппараттық үдету және рендеринг.' },
+      { name: 'explorer.exe', path: 'C:\\Windows\\explorer.exe', parent: 'userinit.exe (MS Sign)', ru: 'Оболочка Windows: рабочий стол, панель задач, Проводник.', kz: 'Windows қабықшасы: жұмыс үстелі, тапсырмалар тақтасы, Жетектегіш.' },
+      { name: 'svchost.exe', path: 'C:\\Windows\\System32\\svchost.exe', parent: 'services.exe (MS Sign)', ru: 'Хост-процесс для запуска системных служб из DLL (всегда запускается с ключом -k).', kz: 'DLL-ден жүйелік қызметтерді іске қосатын хост-процесс (әрқашан -k кілтімен).' },
+      { name: 'services.exe', path: 'C:\\Windows\\System32\\services.exe', parent: 'wininit.exe (MS Sign)', ru: 'Диспетчер управления службами (SCM): запуск и остановка сервисов Windows.', kz: 'Қызметтерді басқару диспетчері (SCM): Windows сервистерін қосу және тоқтату.' },
+      { name: 'smss.exe', path: 'C:\\Windows\\System32\\smss.exe', parent: 'System (PID 4)', ru: 'Диспетчер сеансов: первый пользовательский процесс, запускает csrss и wininit.', kz: 'Сеанстар диспетчері: csrss және wininit-ті іске қосатын алғашқы процесс.' },
+      { name: 'wininit.exe', path: 'C:\\Windows\\System32\\wininit.exe', parent: 'smss.exe (MS Sign)', ru: 'Инициализация Windows в сессии 0: запускает services.exe и lsass.exe.', kz: '0-сессияда Windows инициализациясы: services.exe және lsass.exe іске қосады.' },
+      { name: 'winlogon.exe', path: 'C:\\Windows\\System32\\winlogon.exe', parent: 'smss.exe (MS Sign)', ru: 'Обработка входа в систему, блокировки экрана и Ctrl+Alt+Del.', kz: 'Жүйеге кіруді, экранды құлыптауды және Ctrl+Alt+Del өңдеу.' },
+      { name: 'spoolsv.exe', path: 'C:\\Windows\\System32\\spoolsv.exe', parent: 'services.exe (MS Sign)', ru: 'Диспетчер очереди печати (Print Spooler): управляет заданиями принтеров.', kz: 'Басып шығару кезегінің диспетчері (Print Spooler): принтерлерді басқару.' }
+    ];
+
+    const TOOLS_COMP_DATA = [
+      {
+        tool: 'Task Manager (taskmgr)',
+        ru: ['Оперативный контроль', 'Общие % ЦП, ОЗУ, Диска, Сети по процессам', 'Только 60 секунд в памяти', 'Быстро снять зависшую задачу, найти очевидного «пожирателя» ЦП'],
+        kz: ['Жедел бақылау', 'Процестер бойынша жалпы % ЦП, ОЗУ, Диск, Желі', 'Жадта тек 60 секунд', 'Қатып қалған процесті жылдам аяқтау, ЦП жүктеушісін табу']
+      },
+      {
+        tool: 'Resource Monitor (resmon)',
+        ru: ['Глубокая диагностика в реальном времени', 'Конкретные файлы на диске, Associated Handles, IP/порты, очередь диска', 'Живые графики (без сохранения логов)', 'Разблокировать занятый файл, найти скрытое сетевое подключение'],
+        kz: ['Нақты уақыттағы терең диагностика', 'Дискідегі нақты файлдар, Associated Handles, IP/порттар, диск кезегі', 'Тірі графиктер (лог сақтамайды)', 'Бұғатталған файлды босату, жасырын желілік байланысты табу']
+      },
+      {
+        tool: 'Performance Monitor (perfmon)',
+        ru: ['Длительное профилирование и отчёты', 'Сотни точных счётчиков ядра, драйверов и подсистем', 'Да: Data Collector Set (.blg / .csv)', 'Отслеживание редких сбоев и утечек за 5 минут, сутки или неделю'],
+        kz: ['Ұзақ мерзімді профильдеу және есептер', 'Ядро, драйвер және ішкі жүйелердің жүздеген нақты есептегіштері', 'Иә: Data Collector Set (.blg / .csv)', '5 минут, тәулік немесе апта ішіндегі сирек ақаулар мен ағып кетуді табу']
+      }
+    ];
+
+    const CLI_11 = [
+      { cmd: 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Name, Id, CPU, WS', ru: 'PowerShell: Топ-10 процессов по нагрузке на процессор и ОЗУ', kz: 'PowerShell: Процессор мен ОЗУ жүктемесі бойынша Топ-10 процесс' },
+      { cmd: 'taskkill /PID 5104 /T /F', ru: 'Принудительно завершить процесс-майнер вместе со всем деревом дочерних задач (/T)', kz: 'Майнер процесін бүкіл еншілес ағашымен (/T) бірге мәжбүрлі түрде аяқтау' },
+      { cmd: 'Get-CimInstance Win32_Process | Select-Object ProcessId, Name, ExecutablePath', ru: 'Проверить подлинные пути ко всем запущенным .exe (поиск подделок в AppData\\Temp)', kz: 'Іске қосылған барлық .exe файлдарының нақты жолын тексеру (AppData\\Temp іздеу)' },
+      { cmd: 'wmic process get ProcessId,ParentProcessId,Name', ru: 'Вывести дерево связей PID и родительского PPID через CMD', kz: 'CMD арқылы PID және ата-аналық PPID байланыс ағашын шығару' }
+    ];
+
+    const CLI_12 = [
+      { cmd: 'resmon', ru: 'Запустить Монитор ресурсов (Associated Handles, Диск, Сеть)', kz: 'Ресурстар мониторын іске қосу (Associated Handles, Диск, Желі)' },
+      { cmd: 'perfmon', ru: 'Запустить Системный монитор (Performance Monitor)', kz: 'Жүйелік мониторды іске қосу (Performance Monitor)' },
+      { cmd: 'logman create counter SPO_Lab12 -c "\\Processor(_Total)\\% Processor Time" "\\Memory\\Available MBytes" -si 00:00:05 -v mmddhhmm -o C:\\PerfLogs\\lab12', ru: 'Создать Data Collector Set через CLI с интервалом 5 сек', kz: 'CLI арқылы 5 сек аралықпен Data Collector Set жасау' },
+      { cmd: 'logman start SPO_Lab12', ru: 'Запустить сбор данных в журнал C:\\PerfLogs\\lab12', kz: 'C:\\PerfLogs\\lab12 журналына деректер жинауды бастау' },
+      { cmd: 'netstat -ano', ru: 'Показать все активные TCP/UDP-подключения и соответствующие PID процессов', kz: 'Барлық белсенді TCP/UDP қосылымдар мен процестердің PID нөмірлерін көрсету' }
+    ];
+
+    /* ------------------------------------------------------------------------
+       4. SIMULATOR 1: TASK MANAGER QUEST (PAIR 11)
+       ------------------------------------------------------------------------ */
+    function createSim1Procs() {
+      return [
+        { pid: 612, ppid: 400, name: 'csrss.exe', path: 'C:\\Windows\\System32\\csrss.exe', sign: 'Microsoft Windows', cpu: 0.4, ram: 8, disk: 0.0, net: 0.0, status: 'ok', alive: true, critical: true, inspected: false },
+        { pid: 784, ppid: 680, name: 'lsass.exe', path: 'C:\\Windows\\System32\\lsass.exe', sign: 'Microsoft Windows', cpu: 0.6, ram: 22, disk: 0.1, net: 0.0, status: 'ok', alive: true, critical: true, inspected: false },
+        { pid: 1024, ppid: 720, name: 'dwm.exe', path: 'C:\\Windows\\System32\\dwm.exe', sign: 'Microsoft Windows', cpu: 1.8, ram: 88, disk: 0.0, net: 0.0, status: 'ok', alive: true, system: true, inspected: false },
+        { pid: 1480, ppid: 920, name: 'explorer.exe', path: 'C:\\Windows\\explorer.exe', sign: 'Microsoft Windows', cpu: 1.2, ram: 112, disk: 0.2, net: 0.0, status: 'ok', alive: true, system: true, inspected: false },
+        { pid: 1620, ppid: 740, name: 'svchost.exe', path: 'C:\\Windows\\System32\\svchost.exe', sign: 'Microsoft Windows', cpu: 1.5, ram: 64, disk: 0.3, net: 0.2, status: 'ok', alive: true, system: true, inspected: false },
+        { pid: 5104, ppid: 1480, name: 'svchost_helper.exe', path: 'C:\\Users\\Buhgalter\\AppData\\Local\\Temp\\svchost_helper.exe', sign: 'NO SIGNATURE (Unverified)', cpu: 68.0, ram: 340, disk: 18.5, net: 12.0, status: 'miner', alive: true, hasChild: 5188, inspected: false },
+        { pid: 5188, ppid: 5104, name: '└─ worker64.exe', path: 'C:\\Users\\Buhgalter\\AppData\\Local\\Temp\\worker64.exe', sign: 'NO SIGNATURE (Unverified)', cpu: 14.5, ram: 210, disk: 4.2, net: 1.1, status: 'miner_child', alive: true, inspected: false },
+        { pid: 3312, ppid: 1480, name: '1c_report_export.exe', path: 'C:\\Program Files\\1Cv8\\bin\\1c_report_export.exe', sign: '1C LLC', cpu: 7.5, ram: 4200, disk: 58.0, net: 0.1, status: 'leak', alive: true, inspected: false },
+        { pid: 2490, ppid: 1480, name: 'excel_buh.exe', path: 'C:\\Program Files\\Microsoft Office\\EXCEL.EXE', sign: 'Microsoft Corp.', cpu: 0.2, ram: 420, disk: 0.0, net: 0.0, status: 'hung', alive: true, blockedBy: 2512, inspected: false },
+        { pid: 2512, ppid: 2490, name: '└─ splwow64.exe', path: 'C:\\Windows\\splwow64.exe', sign: 'Microsoft Windows (Hung Print Job)', cpu: 0.3, ram: 48, disk: 2.8, net: 0.0, status: 'blocker', alive: true, inspected: false }
+      ];
+    }
+
+    let tmProcs = createSim1Procs();
+    let sim1Done = { miner: false, leak: false, deadlock: false };
+    let tmLogs = [];
+    let leakTimer = null;
+
+    function addTmLog(ru, kz, type = 'info') {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      tmLogs.unshift({ ts, ru, kz, type });
+      if (tmLogs.length > 25) tmLogs.pop();
+      renderTmConsole();
+    }
+
+    function renderTmConsole() {
+      const el = document.getElementById('tm-console');
+      if (!el) return;
+      if (!tmLogs.length) {
+        el.innerHTML = `<div class="log-line log-info">[taskmgr.exe] ${currentLang === 'ru' ? 'Готов к расследованию. Нажмите «Инспект» или «Цепочка» у подозрительных процессов.' : 'Тергеуге дайын. Күдікті процестерде «Тексеру» немесе «Тізбек» батырмасын басыңыз.'}</div>`;
+        return;
+      }
+      el.innerHTML = tmLogs.map(l => `<div class="log-line log-${l.type}">[${l.ts}] ${currentLang === 'ru' ? l.ru : l.kz}</div>`).join('');
+    }
+
+    function updateTmGauges() {
+      const alive = tmProcs.filter(p => p.alive);
+      let cpu = Math.min(99, Math.round(alive.reduce((s, p) => s + p.cpu, 0)));
+      const totalRamMb = alive.reduce((s, p) => s + p.ram, 0);
+      const ramPct = Math.min(99, Math.round((totalRamMb / 6000) * 100));
+      const diskPct = Math.min(99, Math.round(alive.reduce((s, p) => s + p.disk, 0)));
+      const netMbps = alive.reduce((s, p) => s + p.net, 0).toFixed(1);
+
+      const setGauge = (valId, barId, pct, textVal) => {
+        const v = document.getElementById(valId);
+        const b = document.getElementById(barId);
+        if (!v || !b) return;
+        v.textContent = textVal;
+        b.style.width = `${Math.min(100, pct)}%`;
+        b.style.background = pct >= 80 ? 'var(--danger)' : (pct >= 50 ? 'var(--warning)' : 'var(--emerald)');
+      };
+
+      setGauge('g-cpu-val', 'g-cpu-bar', cpu, `${cpu}%`);
+      setGauge('g-ram-val', 'g-ram-bar', ramPct, `${ramPct}% (${totalRamMb} MB)`);
+      setGauge('g-disk-val', 'g-disk-bar', diskPct, `${diskPct}%`);
+      setGauge('g-net-val', 'g-net-bar', Math.min(100, Number(netMbps) * 6), `${netMbps} Mbps`);
+    }
+
+    function renderSim1() {
+      // Missions
+      const mWrap = document.getElementById('sim1-missions');
+      if (mWrap) {
+        const list = currentLang === 'ru'
+          ? [
+              { ok: sim1Done.miner, t: '1. Вычислить скрытый майнер (путь в AppData\\Temp) и снять всё дерево процессов.' },
+              { ok: sim1Done.leak, t: '2. Найти процесс с утечкой памяти (ОЗУ постоянно растёт) и завершить его.' },
+              { ok: sim1Done.deadlock, t: '3. Провести анализ цепочки ожидания excel_buh.exe и снять блокирующий процесс, не закрывая Excel.' }
+            ]
+          : [
+              { ok: sim1Done.miner, t: '1. Жасырын майнерді (AppData\\Temp жолы) тауып, бүкіл процестер ағашын аяқтау.' },
+              { ok: sim1Done.leak, t: '2. Жад ағып кетуі бар процесті (ОЗУ үздіксіз өсуде) тауып, аяқтау.' },
+              { ok: sim1Done.deadlock, t: '3. excel_buh.exe күту тізбегін талдап, Excel-ді жаппай бұғаттаушы процесті аяқтау.' }
+            ];
+        mWrap.innerHTML = list.map(m => `<div class="mission-card ${m.ok ? 'done' : ''}"><strong>${m.ok ? '✅ ' : '⬜ '}</strong>${m.t}</div>`).join('');
+      }
+
+      const cnt = [sim1Done.miner, sim1Done.leak, sim1Done.deadlock].filter(Boolean).length;
+      document.getElementById('sim1-count').textContent = `${cnt} / 3`;
+      document.getElementById('sim1-fill').style.width = `${(cnt / 3) * 100}%`;
+
+      // Table
+      const tbody = document.getElementById('tm-tbody');
+      if (tbody) {
+        const lblInsp = currentLang === 'ru' ? 'Инспект' : 'Тексеру';
+        const lblWait = currentLang === 'ru' ? 'Цепочка' : 'Тізбек';
+        const lblKill = currentLang === 'ru' ? 'Снять' : 'Аяқтау';
+        const lblTree = currentLang === 'ru' ? 'Снять дерево' : 'Ағашты аяқтау';
+
+        tbody.innerHTML = tmProcs.filter(p => p.alive).map(p => {
+          let stBadge = `<span class="status-badge status-ok">${currentLang === 'ru' ? 'Работает' : 'Жұмыс істеуде'}</span>`;
+          if (p.status === 'hung') {
+            stBadge = `<span class="status-badge status-err">⚠ ${currentLang === 'ru' ? 'Не отвечает' : 'Жауап бермейді'}</span>`;
+          } else if (p.status === 'leak') {
+            stBadge = `<span class="status-badge status-warn">📈 RAM ↑</span>`;
+          }
+
+          const pathLine = p.inspected ? `<div style="font-size:0.74rem; color:var(--text-muted); font-family:var(--font-mono);">${escapeHtml(p.path)}</div>` : '';
+
+          return `
+            <tr>
+              <td><strong>${escapeHtml(p.name)}</strong>${pathLine}</td>
+              <td><code>${p.pid}</code></td>
+              <td style="${p.cpu > 40 ? 'color:var(--danger);font-weight:800;' : ''}">${p.cpu.toFixed(1)}%</td>
+              <td style="${p.ram > 1500 ? 'color:var(--warning);font-weight:800;' : ''}">${p.ram} MB</td>
+              <td>${p.disk.toFixed(1)} MB/s</td>
+              <td>${p.net.toFixed(1)} Mbps</td>
+              <td>${stBadge}</td>
+              <td>
+                <div class="tm-actions">
+                  <button type="button" class="tm-btn" onclick="tmInspect(${p.pid})">${lblInsp}</button>
+                  ${p.status === 'hung' ? `<button type="button" class="tm-btn warn" onclick="tmWaitChain(${p.pid})">${lblWait}</button>` : ''}
+                  ${p.hasChild ? `<button type="button" class="tm-btn danger" onclick="tmKill(${p.pid}, true)">${lblTree}</button>` : `<button type="button" class="tm-btn danger" onclick="tmKill(${p.pid}, false)">${lblKill}</button>`}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      updateTmGauges();
+      renderTmConsole();
+      updateReportSummary();
+    }
+
+    function tmInspect(pid) {
+      const p = tmProcs.find(x => x.pid === pid);
+      if (!p) return;
+      p.inspected = true;
+      const panel = document.getElementById('tm-inspect-panel');
+      const isFake = p.path.includes('AppData\\Local\\Temp');
+      const note = isFake
+        ? (currentLang === 'ru' ? '⚠ ТРЕВОГА: Подлинный svchost.exe обязан лежать в C:\\Windows\\System32! Это замаскированный майнер с дочерним процессом worker64.exe (PID 5188). Снимите всё дерево процессов!' : '⚠ ДАБЫЛ: Түпнұсқа svchost.exe C:\\Windows\\System32 ішінде болуы тиіс! Бұл worker64.exe (PID 5188) еншілес процесі бар жасырын майнер. Бүкіл процестер ағашын аяқтаңыз!')
+        : (p.status === 'leak'
+            ? (currentLang === 'ru' ? '⚠ Утечка памяти: потребление RAM растёт каждую секунду и не освобождается. Рекомендуется завершить задачу.' : '⚠ Жадтың ағып кетуі: RAM тұтынуы секунд сайын өсіп, босатылмайды. Процесті аяқтау ұсынылады.')
+            : (currentLang === 'ru' ? '✓ Путь и цифровая подпись проверены.' : '✓ Жол және цифрлық қолтаңба тексерілді.'));
+
+      panel.innerHTML = `
+        <strong>🔍 ${currentLang === 'ru' ? 'Инспекция процесса' : 'Процесті тексеру'}: ${escapeHtml(p.name)} (PID ${p.pid})</strong>
+        <div style="margin-top:6px; font-size:0.88rem;">
+          <div><strong>${currentLang === 'ru' ? 'Путь:' : 'Жолы:'}</strong> <code>${escapeHtml(p.path)}</code></div>
+          <div><strong>${currentLang === 'ru' ? 'Подпись:' : 'Қолтаңба:'}</strong> ${escapeHtml(p.sign)}</div>
+          <div style="margin-top:6px; color:${isFake || p.status === 'leak' ? 'var(--danger)' : 'var(--emerald)'}; font-weight:600;">${note}</div>
+        </div>
+      `;
+      panel.classList.add('show');
+      addTmLog(`Инспекция ${p.name} (PID ${p.pid}): ${p.path}`, `${p.name} (PID ${p.pid}) тексерілді: ${p.path}`, isFake ? 'warn' : 'info');
+      renderSim1();
+    }
+
+    function tmWaitChain(pid) {
+      const p = tmProcs.find(x => x.pid === pid);
+      if (!p) return;
+      const panel = document.getElementById('tm-inspect-panel');
+      const txt = currentLang === 'ru'
+        ? `⛓ <strong>Анализ цепочки ожидания (Wait Chain) для excel_buh.exe (PID 2490):</strong><br>
+           <code>excel_buh.exe (PID 2490)</code> ➔ ожидает ответа от ➔ <code>splwow64.exe (PID 2512 — зависшая печать на сетевой принтер)</code>.<br>
+           <span style="color:var(--emerald); font-weight:700;">Решение:</span> НЕ закрывайте Excel (иначе потеряется отчёт бухгалтера!). Нажмите «Снять» напротив <code>splwow64.exe (PID 2512)</code>.`
+        : `⛓ <strong>excel_buh.exe (PID 2490) үшін күту тізбегін талдау (Wait Chain):</strong><br>
+           <code>excel_buh.exe (PID 2490)</code> ➔ жауап күтуде ➔ <code>splwow64.exe (PID 2512 — желілік принтерге басып шығару қатып қалды)</code>.<br>
+           <span style="color:var(--emerald); font-weight:700;">Шешімі:</span> Excel-ді ЖАППАҢЫЗ (әйтпесе бухгалтер есебі жоғалады!). <code>splwow64.exe (PID 2512)</code> тұсында «Аяқтау» батырмасын басыңыз.`;
+      panel.innerHTML = txt;
+      panel.classList.add('show');
+      addTmLog('Анализ цепочки ожидания: excel_buh.exe (2490) ждёт splwow64.exe (2512).', 'Күту тізбегін талдау: excel_buh.exe (2490) splwow64.exe (2512) күтуде.', 'info');
+    }
+
+    function tmKill(pid, killTree) {
+      const p = tmProcs.find(x => x.pid === pid);
+      if (!p || !p.alive) return;
+
+      if (p.critical) {
+        const msg = currentLang === 'ru'
+          ? `⛔ КРИТИЧЕСКИЙ ПРОЦЕСС (${p.name}): завершение вызовет Синий экран смерти (BSOD)! Операция заблокирована.`
+          : `⛔ СЫНИ ПРОЦЕСС (${p.name}): аяқтау Көк өлім экранын (BSOD) тудырады! Әрекет бұғатталды.`;
+        showToast(msg);
+        addTmLog(msg, msg, 'err');
+        return;
+      }
+
+      if (p.system) {
+        const msg = currentLang === 'ru'
+          ? `⚠ ${p.name} — подлинный системный процесс из C:\\Windows. Не завершайте его!`
+          : `⚠ ${p.name} — C:\\Windows ішіндегі түпнұсқа жүйелік процесс. Оны аяқтамаңыз!`;
+        showToast(msg);
+        addTmLog(msg, msg, 'warn');
+        return;
+      }
+
+      if (pid === 2490 && p.status === 'hung') {
+        const msg = currentLang === 'ru'
+          ? '⚠ Нельзя закрывать excel_buh.exe! Бухгалтер потеряет несохранённый отчёт. Сначала нажмите «Цепочка»!'
+          : '⚠ excel_buh.exe жабуға болмайды! Бухгалтер сақталмаған есепті жоғалтады. Алдымен «Тізбек» басыңыз!';
+        showToast(msg);
+        addTmLog(msg, msg, 'warn');
+        return;
+      }
+
+      if (pid === 5188) {
+        const msg = currentLang === 'ru'
+          ? '⚠ worker64.exe перезапустится родителем! Снимите всё дерево у svchost_helper.exe (PID 5104).'
+          : '⚠ worker64.exe ата-анасы арқылы қайта іске қосылады! svchost_helper.exe (PID 5104) ағашын аяқтаңыз.';
+        showToast(msg);
+        addTmLog(msg, msg, 'warn');
+        return;
+      }
+
+      // Kill target
+      p.alive = false;
+      if (killTree && p.hasChild) {
+        const child = tmProcs.find(x => x.pid === p.hasChild);
+        if (child) child.alive = false;
+      }
+
+      if (pid === 5104 && killTree) {
+        sim1Done.miner = true;
+        addTmLog('УСПЕХ: Дерево майнера svchost_helper.exe + worker64.exe полностью снято! Нагрузка ЦП резко упала.', 'СӘТТІ: svchost_helper.exe + worker64.exe майнер ағашы толық аяқталды! ЦП жүктемесі күрт төмендеді.', 'ok');
+        showToast(currentLang === 'ru' ? '✅ Майнер и его дочерний процесс уничтожены!' : '✅ Майнер және оның еншілес процесі жойылды!');
+      } else if (pid === 3312) {
+        sim1Done.leak = true;
+        addTmLog('УСПЕХ: Процесс 1c_report_export.exe с утечкой памяти завершён. Освобождено более 4 ГБ ОЗУ!', 'СӘТТІ: Жад ағып кетуі бар 1c_report_export.exe аяқталды. 4 ГБ-тан астам ОЗУ босатылды!', 'ok');
+        showToast(currentLang === 'ru' ? '✅ Утечка памяти устранена!' : '✅ Жадтың ағып кетуі жойылды!');
+      } else if (pid === 2512) {
+        const excel = tmProcs.find(x => x.pid === 2490);
+        if (excel) excel.status = 'ok';
+        sim1Done.deadlock = true;
+        addTmLog('УСПЕХ: Блокирующий splwow64.exe (PID 2512) снят. excel_buh.exe отвис, отчёт бухгалтера спасён!', 'СӘТТІ: Бұғаттаушы splwow64.exe (PID 2512) аяқталды. excel_buh.exe қайта іске қосылды, есеп құтқарылды!', 'ok');
+        showToast(currentLang === 'ru' ? '✅ Цепочка ожидания разрешена! Excel снова отвечает.' : '✅ Күту тізбегі шешілді! Excel қайта жауап береді.');
+      }
+
+      renderSim1();
+    }
+
+    function startLeakTicker() {
+      clearInterval(leakTimer);
+      leakTimer = setInterval(() => {
+        const leakProc = tmProcs.find(p => p.pid === 3312 && p.alive);
+        if (leakProc && leakProc.ram < 5600) {
+          leakProc.ram += 45;
+          renderSim1();
+        }
+      }, 2400);
+    }
+
+    function resetSim1() {
+      tmProcs = createSim1Procs();
+      sim1Done = { miner: false, leak: false, deadlock: false };
+      tmLogs = [];
+      const panel = document.getElementById('tm-inspect-panel');
+      if (panel) panel.classList.remove('show');
+      renderSim1();
+    }
+
+    /* ------------------------------------------------------------------------
+       5. SIMULATOR 2: RESMON & PERFMON (PAIR 12)
+       ------------------------------------------------------------------------ */
+    let rmState = {
+      fileUnlocked: false,
+      diskFixed: false,
+      netFixed: false,
+      perfDone: false
+    };
+
+    const RM_HANDLES = [
+      { proc: 'explorer.exe', pid: 1480, handle: 'C:\\Users\\Student\\Desktop' },
+      { proc: 'backup_sync.exe', pid: 4720, handle: 'C:\\Docs\\Отчет_Q4_2026.xlsx', isBlocker: true },
+      { proc: 'MsMpEng.exe', pid: 2140, handle: 'C:\\ProgramData\\Microsoft\\Windows Defender\\Scans' },
+      { proc: 'notepad.exe', pid: 3890, handle: 'C:\\Users\\Student\\notes.txt' }
+    ];
+
+    const PERF_COUNTERS = [
+      { id: 'cpu', name: '\\Processor(_Total)\\% Processor Time', required: true },
+      { id: 'ram', name: '\\Memory\\Available MBytes', required: true },
+      { id: 'print', name: '\\Print Queue(_Total)\\Jobs Printed', required: false },
+      { id: 'batt', name: '\\BatteryStatus\\Voltage', required: false }
+    ];
+
+    let perfRunning = false;
+    let perfTimer = null;
+
+    function switchResmonTab(tab) {
+      ['cpu', 'disk', 'net'].forEach(t => {
+        document.getElementById(`rm-tab-${t}`).classList.toggle('active', t === tab);
+        document.getElementById(`rm-pane-${t}`).classList.toggle('active', t === tab);
+      });
+    }
+
+    function tryDeleteLockedFile() {
+      if (rmState.fileUnlocked) {
+        showToast(currentLang === 'ru' ? '✅ Файл Отчет_Q4_2026.xlsx успешно разблокирован и готов к работе!' : '✅ Отчет_Q4_2026.xlsx файлы сәтті босатылды және жұмысқа дайын!');
+      } else {
+        showToast(currentLang === 'ru' ? '⛔ Ошибка: «Действие не может быть выполнено, так как файл открыт в другой программе»!' : '⛔ Қате: «Файл басқа бағдарламада ашық болғандықтан әрекетті орындау мүмкін емес»!');
+      }
+    }
+
+    function renderResmonHandles() {
+      const q = (document.getElementById('rm-handle-search')?.value || '').trim().toLowerCase();
+      const tbody = document.getElementById('rm-handles-tbody');
+      const fStatus = document.getElementById('rm-file-status');
+      if (fStatus) {
+        if (rmState.fileUnlocked) {
+          fStatus.style.color = 'var(--emerald)';
+          fStatus.textContent = currentLang === 'ru' ? '✓ Файл разблокирован (дескриптор закрыт)' : '✓ Файл босатылды (дескриптор жабылды)';
+        } else {
+          fStatus.style.color = 'var(--danger)';
+          fStatus.textContent = currentLang === 'ru' ? '🔒 Заблокирован другим процессом — найдите его ниже в Associated Handles' : '🔒 Басқа процеспен бұғатталған — төменде Associated Handles арқылы табыңыз';
+        }
+      }
+      if (!tbody) return;
+
+      const list = RM_HANDLES.filter(h => !(h.isBlocker && rmState.fileUnlocked))
+        .filter(h => !q || h.handle.toLowerCase().includes(q) || h.proc.toLowerCase().includes(q));
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-muted); text-align:center;">${currentLang === 'ru' ? 'Совпадений не найдено' : 'Сәйкестік табылмады'}</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(h => `
+        <tr>
+          <td><strong>${escapeHtml(h.proc)}</strong></td>
+          <td><code>${h.pid}</code></td>
+          <td><code>${escapeHtml(h.handle)}</code></td>
+          <td>
+            ${h.isBlocker
+              ? `<button type="button" class="tm-btn danger" onclick="unlockResmonFile()">${currentLang === 'ru' ? '🔓 Завершить процесс / Освободить' : '🔓 Процесті аяқтау / Босату'}</button>`
+              : `<span class="status-badge status-ok">OK</span>`}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function unlockResmonFile() {
+      rmState.fileUnlocked = true;
+      showToast(currentLang === 'ru' ? '✅ Миссия 1 выполнена! backup_sync.exe (PID 4720) остановлен, файл разблокирован.' : '✅ 1-миссия орындалды! backup_sync.exe (PID 4720) тоқтатылды, файл босатылды.');
+      renderSim2();
+    }
+
+    function renderResmonDiskAndNet() {
+      // Disk Queue
+      const qVal = document.getElementById('rm-queue-val');
+      const qBadge = document.getElementById('rm-queue-badge');
+      const diskBody = document.getElementById('rm-disk-tbody');
+      if (qVal && qBadge) {
+        qVal.textContent = rmState.diskFixed ? '0.4' : '4.8';
+        qVal.style.color = rmState.diskFixed ? 'var(--emerald)' : 'var(--danger)';
+        qBadge.className = rmState.diskFixed ? 'status-badge status-ok' : 'status-badge status-err';
+        qBadge.textContent = rmState.diskFixed
+          ? (currentLang === 'ru' ? '✓ Норма (< 1.0)' : '✓ Қалыпты (< 1.0)')
+          : (currentLang === 'ru' ? '⚠ Перегрузка (> 2.0)' : '⚠ Шамадан тыс (> 2.0)');
+      }
+
+      if (diskBody) {
+        const rows = [
+          { proc: 'System', pid: 4, file: 'C:\\$LogFile (NTFS)', rw: '2.1 MB/s', bad: false },
+          ...(rmState.diskFixed ? [] : [{ proc: 'search_indexer_broken.exe', pid: 6110, file: 'C:\\Temp\\cache.tmp', rw: '140.4 MB/s', bad: true }]),
+          { proc: 'chrome.exe', pid: 3102, file: 'C:\\Users\\Student\\Cache\\data_1', rw: '1.4 MB/s', bad: false }
+        ];
+        diskBody.innerHTML = rows.map(r => `
+          <tr>
+            <td><strong>${escapeHtml(r.proc)}</strong></td>
+            <td><code>${r.pid}</code></td>
+            <td><code>${escapeHtml(r.file)}</code></td>
+            <td style="${r.bad ? 'color:var(--danger);font-weight:800;' : ''}">${r.rw}</td>
+            <td>${r.bad ? `<button type="button" class="tm-btn danger" onclick="fixResmonDisk()">${currentLang === 'ru' ? '⏹ Остановить' : '⏹ Тоқтату'}</button>` : '<span class="status-badge status-ok">OK</span>'}</td>
+          </tr>
+        `).join('');
+      }
+
+      // Network
+      const netBody = document.getElementById('rm-net-tbody');
+      if (netBody) {
+        const rows = [
+          { proc: 'chrome.exe', pid: 3102, ip: '140.82.121.4:443 (GitHub)', kbps: '18 KB/s', bad: false },
+          ...(rmState.netFixed ? [] : [{ proc: 'telemetry_suspicious.exe', pid: 7044, ip: '185.220.101.42:443 (Unknown)', kbps: '940 KB/s', bad: true }]),
+          { proc: 'svchost.exe', pid: 1620, ip: '20.190.159.0:443 (MS Update)', kbps: '4 KB/s', bad: false }
+        ];
+        netBody.innerHTML = rows.map(r => `
+          <tr>
+            <td><strong>${escapeHtml(r.proc)}</strong></td>
+            <td><code>${r.pid}</code></td>
+            <td><code>${escapeHtml(r.ip)}</code></td>
+            <td style="${r.bad ? 'color:var(--danger);font-weight:800;' : ''}">${r.kbps}</td>
+            <td>${r.bad ? `<button type="button" class="tm-btn danger" onclick="fixResmonNet()">${currentLang === 'ru' ? '🚫 Заблокировать / Снять' : '🚫 Бұғаттау / Аяқтау'}</button>` : '<span class="status-badge status-ok">OK</span>'}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function fixResmonDisk() {
+      rmState.diskFixed = true;
+      showToast(currentLang === 'ru' ? '✅ Очередь диска снизилась с 4.8 до 0.4! Проверьте также вкладку «Сеть».' : '✅ Диск кезегі 4.8-ден 0.4-ке түсті! «Желі» қойындысын да тексеріңіз.');
+      renderSim2();
+    }
+
+    function fixResmonNet() {
+      rmState.netFixed = true;
+      showToast(currentLang === 'ru' ? '✅ Подозрительное соединение 185.220.101.42:443 прервано!' : '✅ 185.220.101.42:443 күдікті байланысы үзілді!');
+      renderSim2();
+    }
+
+    function renderPerfCounters() {
+      const box = document.getElementById('perf-counters');
+      if (!box || box.children.length > 0) return;
+      box.innerHTML = PERF_COUNTERS.map(c => `
+        <label class="counter-opt">
+          <input type="checkbox" id="pc-${c.id}" ${c.required ? 'checked' : ''}>
+          <code>${escapeHtml(c.name)}</code>
+        </label>
+      `).join('');
+    }
+
+    function runPerfmonSim() {
+      if (perfRunning) return;
+      const cpuOn = document.getElementById('pc-cpu').checked;
+      const ramOn = document.getElementById('pc-ram').checked;
+      const dur = Number(document.getElementById('perf-duration').value);
+
+      if (!cpuOn || !ramOn) {
+        showToast(currentLang === 'ru' ? '⚠ Выберите оба обязательных счётчика: % Processor Time и Available MBytes!' : '⚠ Екі міндетті есептегішті де таңдаңыз: % Processor Time және Available MBytes!');
+        return;
+      }
+      if (dur !== 5) {
+        showToast(currentLang === 'ru' ? '⚠ По заданию установите длительность сбора ровно 5 минут!' : '⚠ Тапсырма бойынша жинау ұзақтығын дәл 5 минутқа қойыңыз!');
+        return;
+      }
+
+      perfRunning = true;
+      const btn = document.getElementById('btn-perf-run');
+      const stTxt = document.getElementById('perf-status-text');
+      const sumBox = document.getElementById('perf-summary');
+      const lineCpu = document.getElementById('perf-line-cpu');
+      const lineRam = document.getElementById('perf-line-ram');
+      const tLbl = document.getElementById('perf-timer-lbl');
+
+      btn.disabled = true;
+      sumBox.style.display = 'none';
+      lineCpu.setAttribute('points', '');
+      lineRam.setAttribute('points', '');
+      stTxt.textContent = currentLang === 'ru' ? 'Запись Data Collector Set...' : 'Data Collector Set жазылуда...';
+
+      const totalSteps = 30;
+      let step = 0;
+      const cpuVals = [];
+      const ramVals = [];
+
+      clearInterval(perfTimer);
+      perfTimer = setInterval(() => {
+        step++;
+        const x = (step / totalSteps) * 600;
+        const cpu = Math.round(24 + Math.sin(step * 0.45) * 18 + (step > 14 && step < 22 ? 32 : 0) + Math.random() * 10);
+        const ram = Math.round(4800 - step * 35 + Math.cos(step * 0.4) * 260);
+        cpuVals.push(cpu);
+        ramVals.push(ram);
+
+        const yCpu = 190 - (Math.min(100, cpu) / 100) * 175;
+        const yRam = 190 - (Math.min(8192, Math.max(500, ram)) / 8192) * 175;
+
+        const prevC = lineCpu.getAttribute('points');
+        const prevR = lineRam.getAttribute('points');
+        lineCpu.setAttribute('points', `${prevC} ${x.toFixed(1)},${yCpu.toFixed(1)}`.trim());
+        lineRam.setAttribute('points', `${prevR} ${x.toFixed(1)},${yRam.toFixed(1)}`.trim());
+
+        const simSec = step * 10;
+        const mm = String(Math.floor(simSec / 60)).padStart(2, '0');
+        const ss = String(simSec % 60).padStart(2, '0');
+        tLbl.textContent = `${mm}:${ss} / 05:00`;
+
+        if (step >= totalSteps) {
+          clearInterval(perfTimer);
+          perfRunning = false;
+          btn.disabled = false;
+          rmState.perfDone = true;
+
+          const avgCpu = Math.round(cpuVals.reduce((a, b) => a + b, 0) / cpuVals.length);
+          const peakCpu = Math.max(...cpuVals);
+          const minRam = Math.min(...ramVals);
+
+          stTxt.textContent = currentLang === 'ru' ? '✓ Сбор завершён (C:\\PerfLogs\\SPO_Lab12.blg)' : '✓ Жинау аяқталды (C:\\PerfLogs\\SPO_Lab12.blg)';
+          sumBox.style.display = 'grid';
+          sumBox.innerHTML = `
+            <div class="summary-card"><div class="stat-label">${currentLang === 'ru' ? 'Средняя загрузка ЦП' : 'Орташа ЦП жүктемесі'}</div><div class="stat-value" style="color:var(--primary);">${avgCpu}%</div></div>
+            <div class="summary-card"><div class="stat-label">${currentLang === 'ru' ? 'Пик ЦП (Peak)' : 'ЦП шыңы (Peak)'}</div><div class="stat-value" style="color:var(--warning);">${peakCpu}%</div></div>
+            <div class="summary-card"><div class="stat-label">${currentLang === 'ru' ? 'Мин. свободной ОЗУ' : 'Мин. бос ОЗУ'}</div><div class="stat-value" style="color:var(--secondary);">${minRam} MB</div></div>
+          `;
+          showToast(currentLang === 'ru' ? '✅ Миссия 3 выполнена! 5-минутный отчёт perfmon сформирован.' : '✅ 3-миссия орындалды! 5 минуттық perfmon есебі жасалды.');
+          renderSim2();
+        }
+      }, 190);
+    }
+
+    function renderSim2() {
+      const m2Done = rmState.diskFixed && rmState.netFixed;
+      const mWrap = document.getElementById('sim2-missions');
+      if (mWrap) {
+        const list = currentLang === 'ru'
+          ? [
+              { ok: rmState.fileUnlocked, t: '1. resmon (Handles): Найти процесс, блокирующий Отчет_Q4_2026.xlsx, и освободить файл.' },
+              { ok: m2Done, t: '2. resmon (Диск и Сеть): Снизить очередь диска ниже 1.0 и остановить подозрительный трафик.' },
+              { ok: rmState.perfDone, t: '3. perfmon: Настроить 5-минутный Data Collector Set (ЦП + ОЗУ) и снять кардиограмму.' }
+            ]
+          : [
+              { ok: rmState.fileUnlocked, t: '1. resmon (Handles): Отчет_Q4_2026.xlsx файлын бұғаттаған процесті тауып, босату.' },
+              { ok: m2Done, t: '2. resmon (Диск және Желі): Диск кезегін 1.0-ден төмен түсіріп, күдікті трафикті тоқтату.' },
+              { ok: rmState.perfDone, t: '3. perfmon: 5 минуттық Data Collector Set (ЦП + ОЗУ) баптап, кардиограмма түсіру.' }
+            ];
+        mWrap.innerHTML = list.map(m => `<div class="mission-card ${m.ok ? 'done' : ''}"><strong>${m.ok ? '✅ ' : '⬜ '}</strong>${m.t}</div>`).join('');
+      }
+
+      const cnt = [rmState.fileUnlocked, m2Done, rmState.perfDone].filter(Boolean).length;
+      document.getElementById('sim2-count').textContent = `${cnt} / 3`;
+      document.getElementById('sim2-fill').style.width = `${(cnt / 3) * 100}%`;
+
+      renderResmonHandles();
+      renderResmonDiskAndNet();
+      renderPerfCounters();
+      updateReportSummary();
+    }
+
+    function resetSim2() {
+      clearInterval(perfTimer);
+      perfRunning = false;
+      rmState = { fileUnlocked: false, diskFixed: false, netFixed: false, perfDone: false };
+      const btn = document.getElementById('btn-perf-run');
+      if (btn) btn.disabled = false;
+      document.getElementById('perf-line-cpu').setAttribute('points', '');
+      document.getElementById('perf-line-ram').setAttribute('points', '');
+      document.getElementById('perf-timer-lbl').textContent = '00:00 / 05:00';
+      document.getElementById('perf-status-text').textContent = '';
+      document.getElementById('perf-summary').style.display = 'none';
+      const search = document.getElementById('rm-handle-search');
+      if (search) search.value = '';
+      renderSim2();
+    }
+
+    /* ------------------------------------------------------------------------
+       6. FINAL QUIZ: EXACTLY 20 QUESTIONS (5x A, 5x B, 5x C, 5x D)
+       Pattern: 2, 0, 3, 1, 0, 2, 1, 3, 1, 0, 3, 2, 0, 1, 3, 2, 0, 3, 1, 2
+       ------------------------------------------------------------------------ */
+    const QUIZ_DATA = [
+      {
+        correct: 2,
+        ru: { q: '1. Какое сочетание клавиш мгновенно открывает Диспетчер задач Windows напрямую?', opts: ['Win + R', 'Alt + F4', 'Ctrl + Shift + Esc', 'Ctrl + Alt + Tab'], expl: 'Ctrl + Shift + Esc напрямую запускает taskmgr.exe без экрана безопасности.' },
+        kz: { q: '1. Қандай пернелер тіркесімі Windows Тапсырмалар диспетчерін тікелей ашады?', opts: ['Win + R', 'Alt + F4', 'Ctrl + Shift + Esc', 'Ctrl + Alt + Tab'], expl: 'Ctrl + Shift + Esc қауіпсіздік экранынсыз тікелей taskmgr.exe-ті ашады.' }
+      },
+      {
+        correct: 0,
+        ru: { q: '2. В аналогии «Коммунальный счетчик в квартире» что символизирует утечка памяти (Memory Leak)?', opts: ['Сорванный кран с водой — потребление ОЗУ непрерывно растёт', 'Выключенный свет в коридоре', 'Чистые трубы водопровода', 'Экономичный режим электросчётчика'], expl: 'Утечка памяти — это выделение RAM без её освобождения, из-за чего объём занятой памяти растёт до отказа.' },
+        kz: { q: '2. «Пәтердегі коммуналдық есептегіш» аналогиясында жадтың ағып кетуі (Memory Leak) нені білдіреді?', opts: ['Жарылған су краны — ОЗУ тұтынуы үздіксіз өседі', 'Дәлізде өшірілген жарық', 'Таза су құбырлары', 'Электр есептегішінің үнемді режимі'], expl: 'Жадтың ағып кетуі — RAM-ды босатпай бөлу, салдарынан бос жад бітеді.' }
+      },
+      {
+        correct: 3,
+        ru: { q: '3. Какой главный признак выдаёт замаскированный скрытый майнер с именем svchost_helper.exe?', opts: ['Он запущен в 64-битном режиме', 'Он использует 12 МБ ОЗУ', 'У него есть иконка шестерёнки', 'Он расположен в AppData\\Local\\Temp, не имеет подписи Microsoft и грузит ЦП'], expl: 'Подлинный svchost.exe всегда находится в C:\\Windows\\System32 и подписан Microsoft.' },
+        kz: { q: '3. svchost_helper.exe атауымен бүркемеленген жасырын майнерді қандай басты белгі әшкерелейді?', opts: ['Ол 64-биттік режимде іске қосылған', 'Ол 12 МБ ОЗУ пайдаланады', 'Онда тістегершік белгішесі бар', 'Ол AppData\\Local\\Temp ішінде орналасқан, Microsoft қолтаңбасы жоқ және ЦП-ны жүктейді'], expl: 'Түпнұсқа svchost.exe әрқашан C:\\Windows\\System32 ішінде орналасады және Microsoft қолтаңбасы бар.' }
+      },
+      {
+        correct: 1,
+        ru: { q: '4. Где обязан располагаться подлинный системный процесс lsass.exe в Windows?', opts: ['C:\\Users\\Public\\lsass.exe', 'C:\\Windows\\System32\\lsass.exe', 'C:\\Program Files\\Common\\lsass.exe', 'C:\\Temp\\lsass.exe'], expl: 'Подлинный lsass.exe всегда находится строго в C:\\Windows\\System32 и запускается от wininit.exe.' },
+        kz: { q: '4. Windows-тағы түпнұсқа lsass.exe жүйелік процесі қайда орналасуы тиіс?', opts: ['C:\\Users\\Public\\lsass.exe', 'C:\\Windows\\System32\\lsass.exe', 'C:\\Program Files\\Common\\lsass.exe', 'C:\\Temp\\lsass.exe'], expl: 'Түпнұсқа lsass.exe әрқашан C:\\Windows\\System32 ішінде орналасады және wininit.exe арқылы іске қосылады.' }
+      },
+      {
+        correct: 0,
+        ru: { q: '5. Что произойдёт при принудительном завершении критического системного процесса csrss.exe?', opts: ['Аварийная остановка ОС с Синим экраном смерти (BSOD)', 'Просто закроется окно Проводника', 'Очистится корзина рабочего стола', 'Отключится только звук в колонках'], expl: 'csrss.exe помечен ядром как критический процесс — его завершение немедленно вызывает BSOD.' },
+        kz: { q: '5. Сыни жүйелік csrss.exe процесін мәжбүрлі түрде аяқтағанда не болады?', opts: ['Көк өлім экранымен (BSOD) ОЖ-нің апатты тоқтауы', 'Тек Жетектегіш терезесі жабылады', 'Жұмыс үстелінің себеті тазартылады', 'Тек динамиктердегі дыбыс өшеді'], expl: 'csrss.exe ядромен сыни процесс ретінде белгіленген — оны аяқтау лезде BSOD тудырады.' }
+      },
+      {
+        correct: 2,
+        ru: { q: '6. Зачем в Диспетчере задач и Мониторе ресурсов нужна функция «Анализ цепочки ожидания» (Analyze Wait Chain)?', opts: ['Для измерения скорости Wi-Fi', 'Для дефрагментации жёсткого диска', 'Чтобы узнать, какой другой процесс блокирует зависшую программу', 'Для обновления драйвера видеокарты'], expl: 'Цепочка ожидания показывает, ответа от какого процесса ждёт зависшее приложение.' },
+        kz: { q: '6. Тапсырмалар диспетчері мен Ресурстар мониторындағы «Күту тізбегін талдау» (Analyze Wait Chain) функциясы не үшін қажет?', opts: ['Wi-Fi жылдамдығын өлшеу үшін', 'Қатты дискіні дефрагментациялау үшін', 'Қатып қалған бағдарламаны қай басқа процесс бұғаттап тұрғанын білу үшін', 'Видеокарта драйверін жаңарту үшін'], expl: 'Күту тізбегі қатып қалған қосымшаның қай процестен жауап күтіп тұрғанын көрсетеді.' }
+      },
+      {
+        correct: 1,
+        ru: { q: '7. Какой путь является правильным для подлинной оболочки рабочего стола explorer.exe?', opts: ['C:\\Windows\\System32\\drivers\\explorer.exe', 'C:\\Windows\\explorer.exe', 'C:\\Users\\Admin\\AppData\\explorer.exe', 'C:\\ProgramData\\explorer.exe'], expl: 'В отличие от большинства системных служб, explorer.exe лежит прямо в каталоге C:\\Windows.' },
+        kz: { q: '7. Жұмыс үстелінің түпнұсқа қабықшасы explorer.exe үшін қай жол дұрыс?', opts: ['C:\\Windows\\System32\\drivers\\explorer.exe', 'C:\\Windows\\explorer.exe', 'C:\\Users\\Admin\\AppData\\explorer.exe', 'C:\\ProgramData\\explorer.exe'], expl: 'Көптеген жүйелік қызметтерден айырмашылығы, explorer.exe тікелей C:\\Windows қалтасында жатады.' }
+      },
+      {
+        correct: 3,
+        ru: { q: '8. Почему при обнаружении майнера с дочерними воркерами важно использовать taskkill /PID <id> /T /F?', opts: ['Ключ /T уменьшает яркость экрана', 'Ключ /T запускает антивирус', 'Ключ /T перезагружает маршрутизатор', 'Ключ /T завершает родительский процесс вместе со всеми дочерними (деревом)'], expl: 'Если снять только один процесс без /T, родитель или сторожевой процесс может мгновенно перезапустить майнер.' },
+        kz: { q: '8. Еншілес воркерлері бар майнер табылғанда taskkill /PID <id> /T /F қолдану неге маңызды?', opts: ['/T кілті экран жарықтығын азайтады', '/T кілті антивирусты іске қосады', '/T кілті маршрутизаторды қайта жүктейді', '/T кілті ата-аналық процесті барлық еншілес процестерімен (ағашымен) бірге аяқтайды'], expl: '/T кілтінсіз тек бір процесті аяқтаса, ата-аналық процесс майнерді қайта іске қосуы мүмкін.' }
+      },
+      {
+        correct: 1,
+        ru: { q: '9. За что отвечает подлинный системный процесс dwm.exe?', opts: ['За проверку орфографии в Word', 'За аппаратное ускорение и отрисовку окон рабочего стола (Desktop Window Manager)', 'За работу принтеров и сканеров', 'За шифрование флеш-накопителей'], expl: 'dwm.exe (Desktop Window Manager) отвечает за композицию и визуальные эффекты окон Windows.' },
+        kz: { q: '9. Түпнұсқа dwm.exe жүйелік процесі неге жауап береді?', opts: ['Word-тағы емлені тексеруге', 'Жұмыс үстелі терезелерін аппараттық үдетуге және салуға (Desktop Window Manager)', 'Принтерлер мен сканерлердің жұмысына', 'Флеш-жинақтағыштарды шифрлауға'], expl: 'dwm.exe Windows терезелерінің композициясы мен визуалды эффектілеріне жауап береді.' }
+      },
+      {
+        correct: 0,
+        ru: { q: '10. Какая команда PowerShell позволяет быстро вывести Топ-10 процессов по загрузке ЦП?', opts: ['Get-Process | Sort-Object CPU -Descending | Select-Object -First 10', 'Get-Service | Stop-Service', 'Format-Volume -DriveLetter C', 'Clear-RecycleBin -Force'], expl: 'Конвейер Get-Process | Sort-Object CPU -Descending сортирует процессы от максимальной нагрузки ЦП.' },
+        kz: { q: '10. Қай PowerShell командасы ЦП жүктемесі бойынша Топ-10 процесті жылдам шығарады?', opts: ['Get-Process | Sort-Object CPU -Descending | Select-Object -First 10', 'Get-Service | Stop-Service', 'Format-Volume -DriveLetter C', 'Clear-RecycleBin -Force'], expl: 'Get-Process | Sort-Object CPU -Descending конвейері процестерді ЦП жүктемесі бойынша кему ретімен сұрыптайды.' }
+      },
+      {
+        correct: 3,
+        ru: { q: '11. Как в аналогии Пары 12 соотносятся Диспетчер задач, resmon и perfmon?', opts: ['Все три — это текстовые редакторы', 'resmon — это архиватор, а perfmon — браузер', 'Диспетчер задач — это ЭКГ, а perfmon — градусник', 'Диспетчер задач — градусник, resmon — стетоскоп, perfmon — кардиограмма (ЭКГ)'], expl: 'resmon детально «прослушивает» систему в моменте, а perfmon записывает долгую «кардиограмму» метрик.' },
+        kz: { q: '11. 12-жұп аналогиясында Тапсырмалар диспетчері, resmon және perfmon қалай сәйкестендіріледі?', opts: ['Үшеуі де мәтіндік редакторлар', 'resmon — архиватор, ал perfmon — браузер', 'Тапсырмалар диспетчері — ЭКГ, ал perfmon — градусник', 'Тапсырмалар диспетчері — градусник, resmon — стетоскоп, perfmon — кардиограмма (ЭКГ)'], expl: 'resmon жүйені дәл қазір терең тыңдайды, ал perfmon метрикалардың ұзақ кардиограммасын жазады.' }
+      },
+      {
+        correct: 2,
+        ru: { q: '12. Какой раздел в Мониторе ресурсов (resmon.exe) позволяет найти процесс, блокирующий удаление файла?', opts: ['Службы (Services)', 'Сетевые интерфейсы', 'Связанные дескрипторы (Associated Handles) на вкладке ЦП', 'Аппаратные ошибки памяти'], expl: 'Поиск по имени файла в Associated Handles мгновенно показывает процесс и PID, удерживающий файл.' },
+        kz: { q: '12. Ресурстар мониторының (resmon.exe) қай бөлімі файлды жоюға кедергі келтіретін процесті табуға мүмкіндік береді?', opts: ['Қызметтер (Services)', 'Желілік интерфейстер', 'ЦП қойындысындағы Байланысты дескрипторлар (Associated Handles)', 'Жадтың аппараттық қателері'], expl: 'Associated Handles ішінде файл атымен іздеу оны ұстап тұрған процесті және PID-ін лезде көрсетеді.' }
+      },
+      {
+        correct: 0,
+        ru: { q: '13. О чём свидетельствует устойчивое значение Avg. Disk Queue Length (Длина очереди диска) выше 2.0?', opts: ['Дисковая подсистема перегружена и не успевает обрабатывать запросы I/O', 'На диске полностью отсутствуют файлы', 'Процессор перешёл в спящий режим', 'Отключён сетевой кабель Ethernet'], expl: 'Устойчивая очередь > 2 запросов на один шпиндель/накопитель указывает на узкое место диска.' },
+        kz: { q: '13. Avg. Disk Queue Length (Диск кезегінің ұзындығы) мәнінің тұрақты түрде 2.0-ден жоғары болуы нені білдіреді?', opts: ['Дискілік ішкі жүйе шамадан тыс жүктелген және I/O сұраныстарын өңдеп үлгермейді', 'Дискіде файлдар мүлдем жоқ', 'Процессор ұйқы режиміне өтті', 'Ethernet желілік кабелі ажыратылған'], expl: 'Тұрақты > 2 кезек дискінің өнімділік шегіне жеткенін көрсетеді.' }
+      },
+      {
+        correct: 1,
+        ru: { q: '14. Какую уникальную информацию показывает вкладка «Сеть» в resmon.exe в отличие от обычного Диспетчера задач?', opts: ['Только общий процент загрузки Wi-Fi', 'Точные удалённые IP-адреса, порты и объём трафика для каждого PID', 'Пароль от домашнего роутера', 'Длину оптоволоконного кабеля провайдера'], expl: 'resmon раскрывает конкретные TCP-подключения (удалённый IP и порт) по каждому процессу.' },
+        kz: { q: '14. Қарапайым Тапсырмалар диспетчерінен айырмашылығы, resmon.exe «Желі» қойындысы қандай бірегей ақпаратты көрсетеді?', opts: ['Тек Wi-Fi жүктемесінің жалпы пайызын', 'Әр PID үшін нақты қашықтағы IP-адрестерді, порттарды және трафик көлемін', 'Үй роутерінің құпиясөзін', 'Провайдердің оптикалық кабелінің ұзындығын'], expl: 'resmon әр процесс бойынша нақты TCP қосылымдарын (қашықтағы IP және порт) ашып көрсетеді.' }
+      },
+      {
+        correct: 3,
+        ru: { q: '15. Что такое Data Collector Set (Группа сборщиков данных) в Системном мониторе perfmon.exe?', opts: ['Папка с обоями рабочего стола', 'Список установленных игр', 'Утилита для сжатия ZIP-архивов', 'Настроенный шаблон для автоматической записи счётчиков производительности в журнал за заданное время'], expl: 'Data Collector Set позволяет записывать выбранные счётчики в .blg/.csv файлы по расписанию или на заданную длительность.' },
+        kz: { q: '15. perfmon.exe Жүйелік мониторындағы Data Collector Set (Деректер жинағыштар тобы) деген не?', opts: ['Жұмыс үстелінің тұсқағаздары бар қалта', 'Орнатылған ойындар тізімі', 'ZIP-архивтерді сығу утилитасы', 'Белгіленген уақыт ішінде өнімділік есептегіштерін журналға автоматты жазуға арналған бапталған үлгі'], expl: 'Data Collector Set таңдалған есептегіштерді .blg/.csv файлдарына автоматты түрде жазуға мүмкіндік береді.' }
+      },
+      {
+        correct: 2,
+        ru: { q: '16. Какой точный счётчик perfmon отвечает за суммарную загрузку процессора в процентах?', opts: ['\\Memory\\Pages/sec', '\\Network Interface\\Bytes Total/sec', '\\Processor(_Total)\\% Processor Time', '\\System\\Processes'], expl: '\\Processor(_Total)\\% Processor Time измеряет общую занятость всех логических ядер ЦП.' },
+        kz: { q: '16. Қай нақты perfmon есептегіші процессордың жалпы жүктемесін пайызбен көрсетеді?', opts: ['\\Memory\\Pages/sec', '\\Network Interface\\Bytes Total/sec', '\\Processor(_Total)\\% Processor Time', '\\System\\Processes'], expl: '\\Processor(_Total)\\% Processor Time барлық логикалық ЦП ядроларының жалпы жүктемесін өлшейді.' }
+      },
+      {
+        correct: 0,
+        ru: { q: '17. Какой счётчик perfmon используют для контроля оставшегося объёма свободной оперативной памяти?', opts: ['\\Memory\\Available MBytes', '\\Processor(_Total)\\Interrupts/sec', '\\PhysicalDisk(_Total)\\% Idle Time', '\\TCPv4\\Connections Active'], expl: '\\Memory\\Available MBytes показывает объём ОЗУ в мегабайтах, доступный новым процессам.' },
+        kz: { q: '17. Қалған бос жедел жад көлемін бақылау үшін қай perfmon есептегіші қолданылады?', opts: ['\\Memory\\Available MBytes', '\\Processor(_Total)\\Interrupts/sec', '\\PhysicalDisk(_Total)\\% Idle Time', '\\TCPv4\\Connections Active'], expl: '\\Memory\\Available MBytes жаңа процестерге қолжетімді ОЗУ көлемін мегабайтпен көрсетеді.' }
+      },
+      {
+        correct: 3,
+        ru: { q: '18. Какая консольная утилита Windows создаёт и запускает группы сборщиков данных perfmon из командной строки?', opts: ['ping', 'tracert', 'diskpart', 'logman'], expl: 'logman create counter / logman start управляют сборщиками данных perfmon из CLI.' },
+        kz: { q: '18. Windows-тың қай консольдік утилитасы командалық жолдан perfmon деректер жинағыштар тобын жасап іске қосады?', opts: ['ping', 'tracert', 'diskpart', 'logman'], expl: 'logman create counter / logman start CLI арқылы perfmon жинағыштарын басқарады.' }
+      },
+      {
+        correct: 1,
+        ru: { q: '19. Какая консольная команда выводит все активные сетевые порты вместе с PID процессов-владельцев?', opts: ['ipconfig /flushdns', 'netstat -ano', 'hostname', 'ver'], expl: 'Ключ -o в netstat -ano добавляет столбец PID для сопоставления соединения с процессом.' },
+        kz: { q: '19. Қай консольдік команда барлық белсенді желілік порттарды иеленуші процестердің PID нөмірімен бірге шығарады?', opts: ['ipconfig /flushdns', 'netstat -ano', 'hostname', 'ver'], expl: 'netstat -ano командасындағы -o кілті қосылымды процеспен сәйкестендіру үшін PID бағанын қосады.' }
+      },
+      {
+        correct: 2,
+        ru: { q: '20. Зачем в Data Collector Set задают интервал опроса (Sample Interval), например 5 или 15 секунд?', opts: ['Чтобы удалить старые драйверы', 'Чтобы изменить частоту обновления монитора', 'Чтобы сбалансировать точность графика и нагрузку/размер лог-файла', 'Чтобы отключить брандмауэр Windows'], expl: 'Слишком частый опрос создаёт большие логи и лишнюю нагрузку, а 5–15 сек дают оптимальную точность.' },
+        kz: { q: '20. Data Collector Set ішінде сұрау аралығы (Sample Interval, мысалы 5 немесе 15 секунд) не үшін қойылады?', opts: ['Ескі драйверлерді жою үшін', 'Монитордың жаңарту жиілігін өзгерту үшін', 'График дәлдігі мен лог-файл өлшемі/жүктемесі арасындағы теңгерімді сақтау үшін', 'Windows брандмауэрін өшіру үшін'], expl: 'Тым жиі сұрау үлкен логтар мен артық жүктеме тудырады, ал 5–15 сек оңтайлы дәлдік береді.' }
+      }
+    ];
+
+    let userAnswers = new Array(QUIZ_DATA.length).fill(null);
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      if (!container) return;
+      const letters = ['A', 'B', 'C', 'D'];
+
+      container.innerHTML = QUIZ_DATA.map((item, qIdx) => {
+        const d = item[currentLang];
+        return `
+          <div class="quiz-item">
+            <div class="quiz-q">${escapeHtml(d.q)}</div>
+            <div class="quiz-options">
+              ${d.opts.map((opt, oIdx) => {
+                let cls = '';
+                if (quizGraded) {
+                  if (oIdx === item.correct) cls = 'is-correct';
+                  else if (userAnswers[qIdx] === oIdx && oIdx !== item.correct) cls = 'is-wrong';
+                }
+                const checked = userAnswers[qIdx] === oIdx ? 'checked' : '';
+                return `
+                  <label class="quiz-opt ${cls}">
+                    <input type="radio" name="q_${qIdx}" value="${oIdx}" ${checked} onchange="selectQuizAnswer(${qIdx}, ${oIdx})">
+                    <span><strong>${letters[oIdx]}.</strong> ${escapeHtml(opt)}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+            <div class="quiz-expl ${quizGraded ? 'show' : ''}">${escapeHtml(d.expl)}</div>
+          </div>
+        `;
+      }).join('');
+
+      renderQuizBanner();
+    }
+
+    function selectQuizAnswer(qIdx, oIdx) {
+      userAnswers[qIdx] = oIdx;
+      if (quizGraded) {
+        quizGraded = false;
+        renderQuiz();
+      }
+    }
+
+    function gradeQuiz() {
+      let correct = 0;
+      QUIZ_DATA.forEach((item, idx) => {
+        if (userAnswers[idx] === item.correct) correct++;
+      });
+      quizGraded = true;
+      quizScore = { correct, total: QUIZ_DATA.length };
+      renderQuiz();
+      updateReportSummary();
+      document.getElementById('quiz-result-banner').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderQuizBanner() {
+      const b = document.getElementById('quiz-result-banner');
+      if (!b) return;
+      if (!quizGraded || !quizScore) {
+        b.classList.remove('show');
+        return;
+      }
+      const pct = Math.round((quizScore.correct / quizScore.total) * 100);
+      b.innerHTML = `<strong>🎯 ${currentLang === 'ru'
+        ? `Результат теста: ${quizScore.correct} / ${quizScore.total} (${pct}%). Балл автоматически перенесён во вкладку «5. Отчет и Сдача».`
+        : `Тест нәтижесі: ${quizScore.correct} / ${quizScore.total} (${pct}%). Ұпай «5. Есеп және Тапсыру» қойындысына автоматты түрде қойылды.`
+      }</strong>`;
+      b.classList.add('show');
+    }
+
+    function resetQuiz() {
+      userAnswers = new Array(QUIZ_DATA.length).fill(null);
+      quizGraded = false;
+      quizScore = null;
+      renderQuiz();
+      updateReportSummary();
+    }
+
+    /* ------------------------------------------------------------------------
+       7. LECTURE & CLI RENDERERS + CLIPBOARD
+       ------------------------------------------------------------------------ */
+    function renderLectureTables() {
+      const sysBody = document.getElementById('sys-procs-tbody');
+      if (sysBody) {
+        sysBody.innerHTML = SYS_PROCS_DATA.map(p => `
+          <tr>
+            <td><strong>${escapeHtml(p.name)}</strong></td>
+            <td><code>${escapeHtml(p.path)}</code></td>
+            <td>${escapeHtml(p.parent)}</td>
+            <td>${escapeHtml(p[currentLang])}</td>
+          </tr>
+        `).join('');
+      }
+
+      const compBody = document.getElementById('tools-comp-tbody');
+      if (compBody) {
+        compBody.innerHTML = TOOLS_COMP_DATA.map(r => {
+          const cols = r[currentLang];
+          return `
+            <tr>
+              <td><strong>${escapeHtml(r.tool)}</strong></td>
+              <td>${escapeHtml(cols[0])}</td>
+              <td>${escapeHtml(cols[1])}</td>
+              <td>${escapeHtml(cols[2])}</td>
+              <td>${escapeHtml(cols[3])}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderCliBlocks() {
+      const renderList = (id, list) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = list.map((item, idx) => `
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">${escapeHtml(item.cmd)}</div>
+              <div class="cmd-desc">${escapeHtml(item[currentLang])}</div>
+            </div>
+            <button type="button" class="btn-copy" data-cmd-idx="${id}-${idx}">📋 ${I18N[currentLang].copyBtn}</button>
+          </div>
+        `).join('');
+        el.querySelectorAll('.btn-copy').forEach((btn, idx) => {
+          btn.onclick = () => copyText(list[idx].cmd);
+        });
+      };
+      renderList('cli-list-11', CLI_11);
+      renderList('cli-list-12', CLI_12);
+    }
+
+    function copyText(str) {
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.fontSize = '16px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, str.length);
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast(I18N[currentLang].toastCopied);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).then(() => showToast(I18N[currentLang].toastCopied), fallback);
+      } else {
+        fallback();
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       8. REPORT PERSISTENCE & EXPORT (TAB 5)
+       ------------------------------------------------------------------------ */
+    function updateReportSummary() {
+      const s1Cnt = [sim1Done.miner, sim1Done.leak, sim1Done.deadlock].filter(Boolean).length;
+      const s2Cnt = [rmState.fileUnlocked, (rmState.diskFixed && rmState.netFixed), rmState.perfDone].filter(Boolean).length;
+
+      const d = I18N[currentLang];
+      const el1 = document.getElementById('rep-sim1-val');
+      const el2 = document.getElementById('rep-sim2-val');
+      const elQ = document.getElementById('rep-quiz-val');
+
+      if (el1) el1.textContent = `${s1Cnt === 3 ? d.doneText : d.notDoneText} (${s1Cnt}/3)`;
+      if (el2) el2.textContent = `${s2Cnt === 3 ? d.doneText : d.notDoneText} (${s2Cnt}/3)`;
+      if (elQ) {
+        if (quizScore) {
+          const pct = Math.round((quizScore.correct / quizScore.total) * 100);
+          elQ.textContent = `${quizScore.correct} / ${quizScore.total} (${pct}%)`;
+        } else {
+          elQ.textContent = '—';
+        }
+      }
+    }
+
+    function saveReportFields() {
+      const data = {
+        name: document.getElementById('stu-name').value,
+        group: document.getElementById('stu-group').value,
+        date: document.getElementById('stu-date').value,
+        ans11: document.getElementById('ans-p11').value,
+        ans12: document.getElementById('ans-p12').value
+      };
+      try { localStorage.setItem(KEY_REPORT, JSON.stringify(data)); } catch (e) {}
+    }
+
+    function loadReportFields() {
+      const today = new Date().toISOString().split('T')[0];
+      try {
+        const raw = localStorage.getItem(KEY_REPORT);
+        if (raw) {
+          const d = JSON.parse(raw);
+          document.getElementById('stu-name').value = d.name || '';
+          document.getElementById('stu-group').value = d.group || '';
+          document.getElementById('stu-date').value = d.date || today;
+          document.getElementById('ans-p11').value = d.ans11 || '';
+          document.getElementById('ans-p12').value = d.ans12 || '';
+          return;
+        }
+      } catch (e) {}
+      document.getElementById('stu-date').value = today;
+    }
+
+    function buildPlainReport() {
+      const name = document.getElementById('stu-name').value.trim() || '—';
+      const group = document.getElementById('stu-group').value.trim() || '—';
+      const date = document.getElementById('stu-date').value || '—';
+      const ans11 = document.getElementById('ans-p11').value.trim() || '—';
+      const ans12 = document.getElementById('ans-p12').value.trim() || '—';
+      const s1 = document.getElementById('rep-sim1-val').textContent;
+      const s2 = document.getElementById('rep-sim2-val').textContent;
+      const q = document.getElementById('rep-quiz-val').textContent;
+
+      if (currentLang === 'kz') {
+        return `ЖБҚ • 11–12 ЗЕРТХАНАЛЫҚ ЖҰМЫС ЕСЕБІ
+====================================
+Студент: ${name}
+Тобы: ${group}
+Күні: ${date}
+
+АВТОМАТТЫ НӘТИЖЕЛЕР:
+- 11-жұп практикасы (Тапсырмалар диспетчері): ${s1}
+- 12-жұп практикасы (resmon & perfmon): ${s2}
+- Қорытынды тест (20 сұрақ): ${q}
+
+11-ЖҰП (Windows-тың ТОП-10 жүйелік процестері және түпнұсқалық белгілері):
+${ans11}
+
+12-ЖҰП (perfmon Data Collector Set 5 мин баптау және қорытындылар):
+${ans12}`;
+      }
+
+      return `СПО • ОТЧЕТ ПО ЛАБОРАТОРНОЙ РАБОТЕ 11–12
+========================================
+Студент: ${name}
+Группа: ${group}
+Дата: ${date}
+
+АВТОМАТИЧЕСКИЕ РЕЗУЛЬТАТЫ:
+- Практика 11 (Диспетчер задач): ${s1}
+- Практика 12 (resmon & perfmon): ${s2}
+- Итоговый тест (20 вопросов): ${q}
+
+ПАРА 11 (ТОП-10 системных процессов Windows и признаки их подлинности):
+${ans11}
+
+ПАРА 12 (Настройка Data Collector Set в perfmon на 5 минут и выводы):
+${ans12}`;
+    }
+
+    function copyReportText() {
+      copyText(buildPlainReport());
+    }
+
+    function downloadReportHtml() {
+      const rawName = document.getElementById('stu-name').value.trim();
+      const name = escapeHtml(rawName || '—');
+      const group = escapeHtml(document.getElementById('stu-group').value.trim() || '—');
+      const date = escapeHtml(document.getElementById('stu-date').value || '—');
+      const ans11 = escapeHtml(document.getElementById('ans-p11').value.trim() || '—').replace(/\n/g, '<br>');
+      const ans12 = escapeHtml(document.getElementById('ans-p12').value.trim() || '—').replace(/\n/g, '<br>');
+      const s1 = escapeHtml(document.getElementById('rep-sim1-val').textContent);
+      const s2 = escapeHtml(document.getElementById('rep-sim2-val').textContent);
+      const q = escapeHtml(document.getElementById('rep-quiz-val').textContent);
+      const d = I18N[currentLang];
+      const ts = new Date().toLocaleString();
+
+      const surname = (rawName.split(/\s+/)[0] || 'student').toLowerCase().replace(/[^a-zа-яё0-9_-]/gi, '');
+      const html = `<!DOCTYPE html>
+<html lang="${currentLang === 'kz' ? 'kk' : 'ru'}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(d.repTitle)}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; max-width: 840px; margin: 24px auto; padding: 0 16px; line-height: 1.6; }
+  h1 { color: #0d9488; border-bottom: 2px solid #0d9488; padding-bottom: 8px; }
+  .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  h3 { margin: 0 0 8px 0; color: #0284c7; }
+  .foot { font-size: 0.82rem; color: #64748b; text-align: right; }
+</style>
+</head>
+<body>
+  <h1>${escapeHtml(d.repTitle)}</h1>
+  <div class="box">
+    <div><strong>${escapeHtml(d.lblName)}:</strong> ${name}</div>
+    <div><strong>${escapeHtml(d.lblGroup)}:</strong> ${group}</div>
+    <div><strong>${escapeHtml(d.lblDate)}:</strong> ${date}</div>
+  </div>
+  <div class="grid">
+    <div class="box" style="margin:0;"><strong>${escapeHtml(d.repSim1Lbl)}:</strong><br>${s1}</div>
+    <div class="box" style="margin:0;"><strong>${escapeHtml(d.repSim2Lbl)}:</strong><br>${s2}</div>
+    <div class="box" style="margin:0;"><strong>${escapeHtml(d.repQuizLbl)}:</strong><br>${q}</div>
+  </div>
+  <div class="box"><h3>${escapeHtml(d.lblAns11)}</h3><div>${ans11}</div></div>
+  <div class="box"><h3>${escapeHtml(d.lblAns12)}</h3><div>${ans12}</div></div>
+  <div class="foot">Generated: ${escapeHtml(ts)}</div>
+</body>
+</html>`;
+
+      triggerDownload(html, `report_spo_11_12_${surname || 'student'}.html`);
+      showToast(d.toastRepSaved);
+    }
+
+    /* ------------------------------------------------------------------------
+       9. CLEAN STANDALONE .HTML DOWNLOADER
+       ------------------------------------------------------------------------ */
+    function downloadPortalHtml() {
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll('script').forEach(s => {
+        if (s.id !== 'spo-main-script') s.remove();
+      });
+      clone.querySelectorAll('iframe').forEach(f => f.remove());
+      const toastEl = clone.querySelector('#toast');
+      if (toastEl) {
+        toastEl.classList.remove('show');
+        toastEl.textContent = '';
+      }
+      const cleanHtml = '<!DOCTYPE html>\n' + clone.outerHTML;
+      triggerDownload(cleanHtml, 'spo_lab_11_12.html');
+      showToast(I18N[currentLang].toastPortalSaved);
+    }
+
+    function triggerDownload(content, filename) {
+      const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* ------------------------------------------------------------------------
+       10. NAVIGATION, THEME, LANGUAGE, UTILITIES
+       ------------------------------------------------------------------------ */
+    function switchTab(num) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      const panel = document.getElementById(`tab-${num}`);
+      const btn = document.querySelector(`.tab-btn[data-tab="${num}"]`);
+      if (panel) panel.classList.add('active');
+      if (btn) btn.classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function applyTheme(theme) {
+      currentTheme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      const btn = document.getElementById('btn-theme');
+      if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+      try { localStorage.setItem(KEY_THEME, theme); } catch (e) {}
+    }
+
+    function toggleTheme() {
+      applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    }
+
+    function setLang(lang) {
+      currentLang = lang === 'kz' ? 'kz' : 'ru';
+      document.documentElement.lang = currentLang === 'kz' ? 'kk' : 'ru';
+      document.getElementById('btn-lang-ru').classList.toggle('active', currentLang === 'ru');
+      document.getElementById('btn-lang-kz').classList.toggle('active', currentLang === 'kz');
+      try { localStorage.setItem(KEY_LANG, currentLang); } catch (e) {}
+
+      const dict = I18N[currentLang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key] !== undefined) el.textContent = dict[key];
+      });
+
+      const svgMap = {
+        'svg-cpu': dict.svgCpu, 'svg-cpu-s': dict.svgCpuS,
+        'svg-ram': dict.svgRam, 'svg-ram-s': dict.svgRamS,
+        'svg-disk': dict.svgDisk, 'svg-disk-s': dict.svgDiskS,
+        'svg-net': dict.svgNet, 'svg-net-s': dict.svgNetS,
+        'svg-tm': dict.svgTm, 'svg-tm-sub': dict.svgTmSub,
+        'svg-an1': dict.svgAn1, 'svg-an1s': dict.svgAn1s,
+        'svg-an2': dict.svgAn2, 'svg-an2s': dict.svgAn2s,
+        'svg-an3': dict.svgAn3, 'svg-an3s': dict.svgAn3s
+      };
+      Object.keys(svgMap).forEach(id => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = svgMap[id];
+      });
+
+      renderLectureTables();
+      renderCliBlocks();
+      renderSim1();
+      renderSim2();
+      renderQuiz();
+      updateReportSummary();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ------------------------------------------------------------------------
+       11. INITIALIZATION
+       ------------------------------------------------------------------------ */
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTheme(currentTheme);
+      loadReportFields();
+      setLang(currentLang);
+      startLeakTicker();
+    });
+  </script>
+
+</body></html>
