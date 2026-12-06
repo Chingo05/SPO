@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>СПО • Лабораторная 15–16: Виртуальная память (Pagefile) и Управление дисками</title>
+  <script id="spo-theme-init">
+    (function () {
+      try {
+        var t = localStorage.getItem('spo_portal_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & THEME VARIABLES (EMERALD-TEAL & CRISP BLUE)
+       ========================================================================== */
+    :root {
+      --bg-body: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-surface-alt: #f1f5f9;
+      --bg-code: #0f172a;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-code: #e2e8f0;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-soft: rgba(13, 148, 136, 0.12);
+      --secondary: #0284c7;
+      --secondary-soft: rgba(2, 132, 199, 0.12);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.14);
+
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #0f172a;
+      --bg-code: #020617;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-code: #e2e8f0;
+      --border: #334155;
+      --border-soft: #273549;
+
+      --primary: #14b8a6;
+      --primary-hover: #2dd4bf;
+      --primary-soft: rgba(20, 184, 166, 0.18);
+      --secondary: #38bdf8;
+      --secondary-soft: rgba(56, 189, 248, 0.18);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.18);
+
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.18);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.18);
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    h1, h2, h3, h4 { margin: 0 0 0.65rem 0; line-height: 1.25; letter-spacing: -0.015em; }
+    p { margin: 0 0 0.85rem 0; }
+    ul, ol { margin: 0 0 1rem 0; padding-left: 1.35rem; }
+    li { margin-bottom: 0.35rem; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--primary-soft);
+      color: var(--primary);
+      padding: 0.12em 0.4em;
+      border-radius: 5px;
+      word-break: break-word;
+    }
+
+    /* ==========================================================================
+       3. HEADER & NAVIGATION (STICKY ON DESKTOP, NON-STICKY ON <= 768PX)
+       ========================================================================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 16px 0 16px;
+    }
+
+    .header-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .header-badges, .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .btn:active, .btn-link:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-sm { min-height: 42px; padding: 0 12px; font-size: 0.84rem; }
+
+    .btn-back {
+      background: var(--secondary-soft);
+      border-color: rgba(2, 132, 199, 0.35);
+      color: var(--secondary);
+    }
+    .btn-back:hover { background: var(--secondary); color: #ffffff; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-color: transparent;
+      color: #ffffff;
+    }
+    .btn-primary:hover { filter: brightness(1.07); }
+
+    .btn-outline-primary {
+      background: var(--primary-soft);
+      border-color: rgba(13, 148, 136, 0.35);
+      color: var(--primary);
+    }
+    .btn-outline-primary:hover { background: var(--primary); color: #ffffff; }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: rgba(220, 38, 38, 0.35);
+      color: var(--danger);
+    }
+    .btn-danger:hover { background: var(--danger); color: #ffffff; }
+
+    .btn-warning {
+      background: var(--warning-soft);
+      border-color: rgba(217, 119, 6, 0.35);
+      color: var(--warning);
+    }
+    .btn-warning:hover { background: var(--warning); color: #ffffff; }
+
+    .course-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 42px;
+      padding: 0 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      background: var(--emerald-soft);
+      color: var(--primary);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+    }
+    .lang-switch button {
+      min-height: 42px;
+      min-width: 44px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      padding: 0 12px;
+      transition: background 0.18s, color 0.18s;
+    }
+    .lang-switch button.active { background: var(--primary); color: #ffffff; }
+
+    .header-title-row { margin-bottom: 10px; }
+    .portal-title {
+      font-size: 1.28rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 2px;
+    }
+    .portal-subtitle { font-size: 0.88rem; color: var(--text-muted); margin: 0; }
+
+    .tabs-nav {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+      margin: 0 -16px;
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    .tabs-nav::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding: 0 16px;
+      border: none;
+      border-bottom: 3px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 10px 10px 0 0;
+      transition: color 0.18s, background 0.18s, border-color 0.18s;
+    }
+    .tab-btn:hover { color: var(--text-main); background: var(--bg-surface-alt); }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: var(--primary-soft); }
+
+    @media (max-width: 768px) {
+      .site-header { position: static !important; }
+      .header-row-top { flex-direction: column; align-items: stretch; gap: 8px; }
+      .header-badges, .header-controls { justify-content: space-between; }
+      .portal-title { font-size: 1.1rem; }
+    }
+
+    /* ==========================================================================
+       4. LAYOUT, CARDS, CALLOUTS, TABLES
+       ========================================================================== */
+    .main-container { max-width: 1200px; margin: 0 auto; padding: 20px 16px 52px 16px; }
+    .tab-panel { display: none; animation: fadeIn 0.2s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .section-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+    .section-tag.blue { background: var(--secondary-soft); color: var(--secondary); }
+
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      padding: 14px 16px;
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      margin: 14px 0;
+    }
+    .callout.blue { border-left-color: var(--secondary); background: var(--secondary-soft); }
+    .callout.warning { border-left-color: var(--warning); background: var(--warning-soft); }
+    .callout.danger { border-left-color: var(--danger); background: var(--danger-soft); }
+    .callout-title { font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin: 12px 0;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; font-size: 0.89rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+    th { background: var(--bg-surface-alt); font-weight: 700; color: var(--text-main); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .diagram-box {
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin: 14px 0;
+      overflow-x: auto;
+    }
+    .diagram-box svg { display: block; width: 100%; max-width: 860px; height: auto; margin: 0 auto; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .status-ok { background: var(--emerald-soft); color: var(--emerald); }
+    .status-err { background: var(--danger-soft); color: var(--danger); }
+    .status-warn { background: var(--warning-soft); color: var(--warning); }
+    .status-info { background: var(--secondary-soft); color: var(--secondary); }
+
+    /* ==========================================================================
+       5. CLI COMMANDS
+       ========================================================================== */
+    .cmd-list { display: flex; flex-direction: column; gap: 10px; }
+    .cmd-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--bg-code);
+      color: var(--text-code);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid #334155;
+    }
+    .cmd-info { flex: 1 1 260px; min-width: 0; }
+    .cmd-code { font-family: var(--font-mono); font-size: 0.88rem; color: #5eead4; word-break: break-all; margin-bottom: 4px; }
+    .cmd-desc { font-size: 0.81rem; color: #94a3b8; }
+    .btn-copy {
+      min-height: 42px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-copy:hover { background: var(--primary); border-color: var(--primary); }
+
+    /* ==========================================================================
+       6. SIMULATORS (PAIR 15 PAGEFILE & PAIR 16 DISKMGMT)
+       ========================================================================== */
+    .sim-progress-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .progress-track { flex: 1 1 150px; height: 10px; background: var(--border-soft); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--emerald), var(--secondary)); transition: width 0.3s ease; }
+
+    .mission-card {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      font-size: 0.86rem;
+    }
+    .mission-card.done { border-color: var(--emerald); background: var(--emerald-soft); }
+
+    .meter-track { height: 12px; background: var(--border-soft); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .meter-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease, background 0.25s ease; }
+
+    .workload-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .wl-chip {
+      min-height: 42px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .wl-chip.active { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+
+    .disk-bar-wrap {
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .disk-bar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .partition-strip {
+      display: flex;
+      min-height: 74px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      background: var(--bg-surface);
+      gap: 2px;
+    }
+    .part-block {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: filter 0.15s, box-shadow 0.15s;
+      min-width: 80px;
+      overflow: hidden;
+    }
+    .part-block:hover { filter: brightness(1.06); }
+    .part-block.selected { box-shadow: inset 0 0 0 3px #ffffff; }
+    .part-uninit { background: #475569; color: #f8fafc; }
+    .part-unalloc { background: #1e293b; color: #cbd5e1; border-top: 6px solid #64748b; }
+    .part-ntfs { background: rgba(2, 132, 199, 0.22); color: var(--text-main); border-top: 6px solid #0284c7; }
+    .part-ntfs-2 { background: rgba(13, 148, 136, 0.22); color: var(--text-main); border-top: 6px solid #0d9488; }
+    .part-title { font-weight: 800; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .part-meta { font-size: 0.76rem; opacity: 0.88; font-family: var(--font-mono); }
+
+    .console-log {
+      background: var(--bg-code);
+      color: #cbd5e1;
+      font-family: var(--font-mono);
+      font-size: 0.81rem;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      max-height: 165px;
+      overflow-y: auto;
+      margin-top: 14px;
+      border: 1px solid #334155;
+    }
+    .log-line { margin-bottom: 4px; }
+    .log-ok { color: #34d399; }
+    .log-err { color: #f87171; }
+    .log-warn { color: #fbbf24; }
+    .log-info { color: #38bdf8; }
+
+    /* ==========================================================================
+       7. QUIZ (TAB 4)
+       ========================================================================== */
+    .quiz-item { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 14px; }
+    .quiz-q { font-weight: 700; margin-bottom: 10px; font-size: 0.96rem; }
+    .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+    .quiz-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .quiz-opt:hover { border-color: var(--primary); }
+    .quiz-opt input[type="radio"] { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+    .quiz-opt.is-correct { border-color: var(--emerald); background: var(--emerald-soft); }
+    .quiz-opt.is-wrong { border-color: var(--danger); background: var(--danger-soft); }
+    .quiz-expl {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      background: var(--bg-surface-alt);
+      border-left: 3px solid var(--secondary);
+      display: none;
+    }
+    .quiz-expl.show { display: block; }
+    .quiz-result-banner {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary);
+      margin-bottom: 16px;
+      display: none;
+    }
+    .quiz-result-banner.show { display: block; }
+
+    /* ==========================================================================
+       8. FORMS & REPORT (TAB 5) - STRICT 16PX FOR iPHONE SAFARI
+       ========================================================================== */
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem; }
+    .form-input, .form-textarea, .form-select {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 16px !important;
+      padding: 11px 14px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+    }
+    .form-input:focus, .form-textarea:focus, .form-select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    .form-textarea { min-height: 140px; resize: vertical; line-height: 1.5; }
+
+    .summary-card { background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; }
+    .stat-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .stat-value { font-size: 1.12rem; font-weight: 800; margin-top: 4px; }
+    .report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 999;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      border: 1px solid #334155;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      max-width: calc(100vw - 40px);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      .site-header, .tabs-nav, .report-actions, .toast, .no-print { display: none !important; }
+      .tab-panel { display: none !important; }
+      #tab-5 { display: block !important; }
+      .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+      .form-input, .form-textarea { border: 1px solid #94a3b8 !important; background: #ffffff !important; color: #000000 !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       HEADER (STICKY ON DESKTOP, NON-STICKY ON MOBILE <= 768PX)
+       ======================================================================== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-row-top">
+        <div class="header-badges">
+          <a href="index.html" target="_self" class="btn-link btn-back" data-i18n="backLink">← Все лабы</a>
+          <span class="course-pill" data-i18n="courseBadge">СПО • Пары 15–16</span>
+        </div>
+
+        <div class="header-controls">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" id="btn-lang-ru" class="active" onclick="setLang('ru')">RU</button>
+            <button type="button" id="btn-lang-kz" onclick="setLang('kz')">KZ</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-theme" onclick="toggleTheme()" aria-label="Theme">☀️</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="downloadPortalHtml()" data-i18n="downloadHtmlBtn">⬇ Скачать .html</button>
+        </div>
+      </div>
+
+      <div class="header-title-row">
+        <h1 class="portal-title" data-i18n="portalTitle">Лабораторная работа 15–16: Виртуальная память (Pagefile) и Управление дисками</h1>
+        <p class="portal-subtitle" data-i18n="portalSubtitle">Системное программное обеспечение • Индивидуальный интерактивный практикум</p>
+      </div>
+
+      <nav class="tabs-nav" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="1" onclick="switchTab(1)" data-i18n="tab1">1. Полная лекция</button>
+        <button type="button" class="tab-btn" data-tab="2" onclick="switchTab(2)" data-i18n="tab2">2. Пара 15</button>
+        <button type="button" class="tab-btn" data-tab="3" onclick="switchTab(3)" data-i18n="tab3">3. Пара 16</button>
+        <button type="button" class="tab-btn" data-tab="4" onclick="switchTab(4)" data-i18n="tab4">4. Итоговый тест</button>
+        <button type="button" class="tab-btn" data-tab="5" onclick="switchTab(5)" data-i18n="tab5">5. Отчет и Сдача</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       MAIN CONTENT (5 TABS)
+       ======================================================================== -->
+  <main class="main-container">
+
+    <!-- ======================================================================
+         TAB 1: FULL LECTURE (PAIRS 15 & 16)
+         ====================================================================== -->
+    <section id="tab-1" class="tab-panel active">
+      <!-- Pair 15 Lecture -->
+      <article class="card">
+        <span class="section-tag" data-i18n="p15Tag">Пара 15 • Раздел 4 • 2 часа</span>
+        <h2 data-i18n="p15Title">Иерархия памяти: ОЗУ, виртуальная память и файл подкачки (Pagefile / Swap)</h2>
+        <p data-i18n="p15Intro">
+          Память компьютера устроена по принципу пирамиды: чем она быстрее, тем меньше её объём и выше цена за гигабайт — от регистров и кэша L1/L2/L3 процессора к оперативной памяти (ОЗУ / RAM) и далее к накопителям (NVMe SSD / HDD). Чтобы программы не «падали» при нехватке ОЗУ, ОС использует <strong>виртуальную память</strong> и <strong>файл подкачки</strong> (<code>pagefile.sys</code> в Windows, <code>swap</code> в Linux).
+        </p>
+
+        <div class="callout">
+          <div class="callout-title" data-i18n="p15AnalogyTitle">🛠️ Жизненная аналогия: «Рабочий стол мастера (ОЗУ) и дальний шкаф на складе (Pagefile)»</div>
+          <p data-i18n="p15AnalogyText" style="margin-bottom:0;">
+            ОЗУ — это большой рабочий стол мастера: всё, что лежит на столе, берётся за доли секунды. Когда открыто слишком много чертежей (вкладок браузера, 1С, IDE), место на столе заканчивается. Тогда помощник (Диспетчер памяти ОС) временно уносит редко используемые чертежи в дальний шкаф на складе — в <code>pagefile.sys</code> на диске. Почему при острой нехватке ОЗУ диск начинает «бешено шуршать»? Начинается <strong>трэшинг (Thrashing / Swapping)</strong>: мастеру постоянно нужны чертежи из шкафа, и он тратит 90% времени на беготню туда-обратно вместо работы!
+          </p>
+        </div>
+
+        <!-- Inline SVG Diagram: Memory Hierarchy & HDD vs SSD -->
+        <div class="diagram-box">
+          <svg viewBox="0 0 840 245" role="img" aria-label="Memory Hierarchy and Storage Comparison">
+            <!-- Left: Memory Pyramid -->
+            <text x="20" y="24" fill="#0d9488" font-weight="800" font-size="13" id="svg-m-title">Иерархия памяти (Скорость ↑ / Объём ↓):</text>
+            <polygon points="195,40 265,40 285,78 175,78" fill="rgba(220,38,38,0.18)" stroke="#dc2626" stroke-width="1.6"/>
+            <text x="230" y="64" text-anchor="middle" fill="#dc2626" font-weight="800" font-size="11">L1/L2/L3 (~1 нс)</text>
+
+            <polygon points="168,84 292,84 322,126 138,126" fill="rgba(2,132,199,0.18)" stroke="#0284c7" stroke-width="1.6"/>
+            <text x="230" y="110" text-anchor="middle" fill="#0284c7" font-weight="800" font-size="12" id="svg-m-ram">ОЗУ / RAM (~60 нс • Стол)</text>
+
+            <polygon points="130,132 330,132 365,176 95,176" fill="rgba(13,148,136,0.18)" stroke="#0d9488" stroke-width="1.6"/>
+            <text x="230" y="159" text-anchor="middle" fill="#0d9488" font-weight="800" font-size="12" id="svg-m-ssd">NVMe SSD / Pagefile (~50 мкс)</text>
+
+            <polygon points="86,182 374,182 405,226 55,226" fill="rgba(217,119,6,0.18)" stroke="#d97706" stroke-width="1.6"/>
+            <text x="230" y="209" text-anchor="middle" fill="#d97706" font-weight="800" font-size="12" id="svg-m-hdd">HDD (~10 мс • Дальний склад)</text>
+
+            <!-- Divider -->
+            <line x1="430" y1="16" x2="430" y2="230" stroke="#475569" stroke-width="1.5" stroke-dasharray="5 4"/>
+
+            <!-- Right: Commit Limit Formula & Thrashing -->
+            <text x="454" y="24" fill="#0284c7" font-weight="800" font-size="13" id="svg-c-title">Коммит памяти (Commit Limit) в Windows:</text>
+            <rect x="454" y="42" width="366" height="58" rx="10" fill="rgba(2,132,199,0.12)" stroke="#0284c7" stroke-width="1.6"/>
+            <text x="637" y="67" text-anchor="middle" fill="#0284c7" font-weight="800" font-size="13">Commit Limit = RAM + Pagefile.sys</text>
+            <text x="637" y="88" text-anchor="middle" fill="#64748b" font-size="11.5" id="svg-c-sub">Если Commit Charge &gt; Limit → ошибка «Недостаточно памяти»</text>
+
+            <rect x="454" y="114" width="176" height="106" rx="10" fill="rgba(217,119,6,0.12)" stroke="#d97706" stroke-width="1.6"/>
+            <text x="542" y="138" text-anchor="middle" fill="#d97706" font-weight="800" font-size="12" id="svg-hdd-b">💿 HDD (Винил)</text>
+            <text x="542" y="160" text-anchor="middle" fill="#64748b" font-size="11" id="svg-hdd-b1">Механическая головка</text>
+            <text x="542" y="178" text-anchor="middle" fill="#64748b" font-size="11">~150 MB/s • 100 IOPS</text>
+            <text x="542" y="198" text-anchor="middle" fill="#dc2626" font-weight="700" font-size="11" id="svg-hdd-b2">Боится ударов и свопа</text>
+
+            <rect x="644" y="114" width="176" height="106" rx="10" fill="rgba(16,185,129,0.14)" stroke="#10b981" stroke-width="1.6"/>
+            <text x="732" y="138" text-anchor="middle" fill="#10b981" font-weight="800" font-size="12" id="svg-ssd-b">⚡ NVMe SSD (Книга)</text>
+            <text x="732" y="160" text-anchor="middle" fill="#64748b" font-size="11" id="svg-ssd-b1">Чипы NAND + PCIe</text>
+            <text x="732" y="178" text-anchor="middle" fill="#64748b" font-size="11">3500–7000 MB/s</text>
+            <text x="732" y="198" text-anchor="middle" fill="#10b981" font-weight="700" font-size="11" id="svg-ssd-b2">Идеален для Pagefile</text>
+          </svg>
+        </div>
+
+        <h3 data-i18n="p15TableTitle">Рекомендуемые профили файла подкачки (pagefile.sys)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thRam">Объём ОЗУ</th>
+                <th data-i18n="thInit">Исходный размер (Initial)</th>
+                <th data-i18n="thMax">Максимальный размер (Max)</th>
+                <th data-i18n="thProfile">Профиль задач и пояснение</th>
+              </tr>
+            </thead>
+            <tbody id="pagefile-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Pair 16 Lecture -->
+      <article class="card">
+        <span class="section-tag blue" data-i18n="p16Tag">Пара 16 • 2 часа</span>
+        <h2 data-i18n="p16Title">Устройство накопителей (HDD vs SSD/NVMe) и управление дисками (diskmgmt.msc)</h2>
+        <p data-i18n="p16Intro">
+          Накопители принципиально отличаются по физике хранения данных. Перед тем как записать файлы на новый диск, ОС должна его <strong>инициализировать</strong> (выбрать таблицу разделов <code>GPT</code> или <code>MBR</code>), разбить на <strong>тома/разделы</strong> и <strong>отформатировать</strong> в файловую систему (<code>NTFS</code>, <code>exFAT</code>, <code>ext4</code>).
+        </p>
+
+        <div class="callout blue">
+          <div class="callout-title" data-i18n="p16AnalogyTitle">💿 Жизненная аналогия: «Виниловый проигрыватель (HDD) против книги с закладками (SSD)»</div>
+          <p data-i18n="p16AnalogyText" style="margin-bottom:0;">
+            <strong>HDD</strong> работает как виниловый проигрыватель: магнитные блины вращаются (5400–7200 об/мин), а механическая головка с иглой физически перемещается к нужной дорожке — на это уходят миллисекунды. <strong>SSD/NVMe</strong> — это книга с мгновенными электронными закладками: контроллер обращается к любой ячейке NAND-памяти напрямую без движущихся частей. А <strong>разметка диска</strong> в <code>diskmgmt.msc</code> — это планировка земельного участка: сначала ставим общий фундамент (GPT), затем делим на отдельные комнаты (тома C:, D:, E:), которые можно сжимать (Shrink) и расширять (Extend).
+          </p>
+        </div>
+
+        <h3 data-i18n="p16TableTitle">Сравнение накопителей: HDD vs SATA SSD vs NVMe SSD (M.2 PCIe)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thParam">Параметр</th>
+                <th>HDD (SATA)</th>
+                <th>SSD (SATA 2.5")</th>
+                <th>NVMe SSD (M.2 PCIe)</th>
+              </tr>
+            </thead>
+            <tbody id="storage-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="callout warning" style="margin-bottom:0;">
+          <div class="callout-title" data-i18n="p16RuleTitle">⚠️ Золотое правило расширения тома (Extend Volume) в diskmgmt.msc</div>
+          <p data-i18n="p16RuleText" style="margin-bottom:0;">
+            Стандартная оснастка <code>diskmgmt.msc</code> может расширить раздел ТОЛЬКО за счёт <strong>незанятого пространства (Unallocated), расположенного непосредственно СПРАВА</strong> от него. А при работе в консольной утилите <code>diskpart</code> всегда сначала проверяйте номер диска командой <code>list disk</code>, чтобы случайно не выполнить <code>clean</code> на системном накопителе!
+          </p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ======================================================================
+         TAB 2: PAIR 15 INTERACTIVE SIMULATOR (VIRTUAL MEMORY & PAGEFILE)
+         ====================================================================== -->
+    <section id="tab-2" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag" data-i18n="sim1Tag">Интерактивный тренажер 1 • Пара 15</span>
+            <h2 data-i18n="sim1Title">Симулятор виртуальной памяти, файла подкачки (pagefile.sys) и коммита</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetSim1()" data-i18n="btnReset">↻ Сбросить стенд</button>
+        </div>
+
+        <p data-i18n="sim1Desc">
+          На учебном ПК установлено 8 ГБ ОЗУ, а файл подкачки сейчас лежит на медленном жёстком диске D: (HDD) и мал по объёму. Включите рабочие приложения, перенесите <code>pagefile.sys</code> на быстрый NVMe SSD (C:) и рассчитайте безопасный размер подкачки.
+        </p>
+
+        <div class="sim-progress-bar">
+          <strong data-i18n="sim1Prog">Выполнено задач практикума:</strong>
+          <span id="sim1-count" style="font-weight:800; color:var(--primary);">0 / 3</span>
+          <div class="progress-track"><div class="progress-fill" id="sim1-fill"></div></div>
+        </div>
+        <div class="grid-3" id="sim1-missions" style="margin-bottom:14px;"></div>
+
+        <!-- Live Memory Gauges -->
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="mPhysRam">Физическая ОЗУ (Рабочий стол)</div>
+            <div class="stat-value" id="p15-ram-val">6.2 / 8.0 GB</div>
+            <div class="meter-track"><div class="meter-fill" id="p15-ram-bar" style="width:77%; background:var(--secondary);"></div></div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="mCommit">Выделено (Commit Charge / Limit)</div>
+            <div class="stat-value" id="p15-commit-val">9.8 / 10.0 GB</div>
+            <div class="meter-track"><div class="meter-fill" id="p15-commit-bar" style="width:98%; background:var(--danger);"></div></div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="mSwapSpeed">Состояние подкачки / Диск</div>
+            <div class="stat-value" id="p15-swap-state" style="color:var(--danger);">Трэшинг HDD!</div>
+          </div>
+        </div>
+
+        <!-- Workload Toggles -->
+        <div style="margin-bottom:8px; font-weight:700; font-size:0.9rem;" data-i18n="lblWorkloads">Запущенные программы (нагрузка на память):</div>
+        <div class="workload-chips" id="p15-workloads"></div>
+
+        <!-- Pagefile Settings Form -->
+        <div class="grid-3" style="margin-bottom:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="pf-ram-select" data-i18n="lblRamConfig">Объём ОЗУ ПК:</label>
+            <select id="pf-ram-select" class="form-select" onchange="updateSim1()">
+              <option value="4096">4 ГБ (4096 MB)</option>
+              <option value="8192" selected>8 ГБ (8192 MB)</option>
+              <option value="16384">16 ГБ (16384 MB)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="pf-drive-select" data-i18n="lblPfDrive">Диск для pagefile.sys:</label>
+            <select id="pf-drive-select" class="form-select">
+              <option value="hdd" selected>D: (Медленный HDD 5400 RPM)</option>
+              <option value="ssd">C: (Быстрый NVMe SSD)</option>
+              <option value="none">Без файла подкачки (Откл.)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="pf-size-mb" data-i18n="lblPfSize">Размер pagefile.sys (МБ):</label>
+            <input type="number" id="pf-size-mb" class="form-input" value="2048" min="0" max="32768" step="512">
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="applyPagefileSettings()" data-i18n="btnApplyPf">✓ Применить настройки pagefile.sys</button>
+          <button type="button" class="btn btn-outline-primary btn-sm" onclick="calcRecommendedPf()" data-i18n="btnCalcPf">🧮 Подставить расчёт 1x ОЗУ (8192 МБ)</button>
+        </div>
+
+        <div class="console-log" id="p15-console" aria-live="polite"></div>
+      </div>
+
+      <!-- CLI Commands Pair 15 -->
+      <div class="card">
+        <h3 data-i18n="cli15Title">⌨️ Реальные команды Windows (PowerShell / CMD) и Linux (Swap) для Пары 15</h3>
+        <div class="cmd-list" id="cli-list-15"></div>
+      </div>
+
+      <!-- Practical Assignment Pair 15 -->
+      <div class="card">
+        <div class="callout blue" style="margin:0;">
+          <div class="callout-title" data-i18n="prac15Title">📝 Индивидуальное практическое задание (Пара 15)</div>
+          <p data-i18n="prac15Desc">
+            Рассчитайте оптимальные параметры файла подкачки (Initial и Max в МБ) для офисных ПК с <strong>4 ГБ, 8 ГБ и 16 ГБ ОЗУ</strong> под разные профили задач (офис/браузер, 1С/бухгалтерия, графика/разработка) и объясните, почему нельзя полностью отключать <code>pagefile.sys</code>. Запишите расчёт во вкладке «5. Отчет и Сдача».
+          </p>
+          <button type="button" class="btn btn-primary btn-sm" onclick="switchTab(5)" data-i18n="goToReportBtn">Перейти к отчету →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 3: PAIR 16 INTERACTIVE SIMULATOR (DISKMGMT.MSC)
+         ====================================================================== -->
+    <section id="tab-3" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag blue" data-i18n="sim2Tag">Интерактивный тренажер 2 • Пара 16</span>
+            <h2 data-i18n="sim2Title">Симулятор «Управление дисками» (diskmgmt.msc) на виртуальном диске 500 ГБ</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetSim2()" data-i18n="btnReset">↻ Сбросить диск</button>
+        </div>
+
+        <p data-i18n="sim2Desc">
+          Перед вами новый виртуальный накопитель <strong>Disk 1 (500 ГБ NVMe)</strong>. Выполните полный цикл администратора: инициализируйте его в GPT, создайте том, сожмите его (Shrink), создайте второй том, смените букву диска, а затем удалите второй том и расширьте первый (Extend).
+        </p>
+
+        <div class="sim-progress-bar">
+          <strong data-i18n="sim2Prog">Выполнено операций diskmgmt:</strong>
+          <span id="sim2-count" style="font-weight:800; color:var(--secondary);">0 / 4</span>
+          <div class="progress-track"><div class="progress-fill" id="sim2-fill"></div></div>
+        </div>
+        <div class="grid-4" id="sim2-missions" style="margin-bottom:14px;"></div>
+
+        <!-- Visual Disk Partition Bar -->
+        <div class="disk-bar-wrap">
+          <div class="disk-bar-header">
+            <span id="disk1-header-lbl">Disk 1 — 500 GB NVMe (Не инициализирован)</span>
+            <span id="disk1-style-badge" class="status-badge status-warn">Unknown / Not Initialized</span>
+          </div>
+          <div class="partition-strip" id="partition-strip"></div>
+        </div>
+
+        <!-- Context Actions for Selected Segment -->
+        <div class="summary-card" id="disk-action-panel"></div>
+
+        <div class="console-log" id="p16-console" aria-live="polite"></div>
+      </div>
+
+      <!-- CLI Commands Pair 16 -->
+      <div class="card">
+        <h3 data-i18n="cli16Title">⌨️ Реальные команды Windows (diskpart / PowerShell) и Linux для Пары 16</h3>
+        <div class="cmd-list" id="cli-list-16"></div>
+      </div>
+
+      <!-- Practical Assignment Pair 16 -->
+      <div class="card">
+        <div class="callout blue" style="margin:0;">
+          <div class="callout-title" data-i18n="prac16Title">📝 Индивидуальное практическое задание (Пара 16)</div>
+          <p data-i18n="prac16Desc">
+            Изучите консольную утилиту <code>diskpart</code> и выпишите пошаговую последовательность команд для <strong>безопасной подготовки новой флешки</strong> (выбор диска, очистка <code>clean</code>, создание раздела, форматирование в NTFS/exFAT, назначение буквы), указав меры защиты от стирания системного диска. Оформите ответ во вкладке «5. Отчет и Сдача».
+          </p>
+          <button type="button" class="btn btn-primary btn-sm" onclick="switchTab(5)" data-i18n="goToReportBtn">Перейти к отчету →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 4: FINAL QUIZ (EXACTLY 20 BALANCED QUESTIONS, RU & KZ)
+         ====================================================================== -->
+    <section id="tab-4" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag" data-i18n="quizTag">Итоговый контроль • 20 вопросов</span>
+            <h2 data-i18n="quizTitle">Тест по парам 15 и 16 (Виртуальная память, Pagefile, HDD/SSD и diskmgmt)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetQuiz()" data-i18n="quizResetBtn">↻ Сбросить</button>
+        </div>
+
+        <div id="quiz-result-banner" class="quiz-result-banner"></div>
+        <div id="quiz-container"></div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button type="button" class="btn btn-primary" onclick="gradeQuiz()" data-i18n="quizCheckBtn">✓ Проверить тест</button>
+          <button type="button" class="btn" onclick="resetQuiz()" data-i18n="quizResetBtn">↻ Сбросить</button>
+          <button type="button" class="btn btn-outline-primary" onclick="switchTab(5)" data-i18n="goToReportBtn">Перейти к отчету →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 5: REPORT & SUBMISSION
+         ====================================================================== -->
+    <section id="tab-5" class="tab-panel">
+      <div class="card">
+        <span class="section-tag" data-i18n="repTag">Индивидуальный отчет • Сдача работы</span>
+        <h2 data-i18n="repTitle">Отчет по лабораторной работе 15–16</h2>
+        <p data-i18n="repIntro">
+          Заполните данные студента и практические задания. Статусы тренажеров и балл за итоговый тест подставляются автоматически.
+        </p>
+
+        <div class="grid-3" style="margin-bottom:18px;">
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repSim1Lbl">Практика 15 (Pagefile и Коммит)</div>
+            <div class="stat-value" id="rep-sim1-val" style="color:var(--primary);">0 / 3</div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repSim2Lbl">Практика 16 (diskmgmt.msc)</div>
+            <div class="stat-value" id="rep-sim2-val" style="color:var(--secondary);">0 / 4</div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repQuizLbl">Итоговый тест (20 вопросов)</div>
+            <div class="stat-value" id="rep-quiz-val" style="color:var(--emerald);">—</div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label class="form-label" for="stu-name" data-i18n="lblName">ФИО студента</label>
+            <input type="text" id="stu-name" class="form-input" oninput="saveReportFields()" placeholder="Иванов Иван Иванович">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="stu-group" data-i18n="lblGroup">Группа</label>
+            <input type="text" id="stu-group" class="form-input" oninput="saveReportFields()" placeholder="ИС-31">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="stu-date" data-i18n="lblDate">Дата выполнения</label>
+            <input type="date" id="stu-date" class="form-input" oninput="saveReportFields()">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ans-p15" data-i18n="lblAns15">Задание Пары 15: Расчёт оптимального файла подкачки для ПК с 4 ГБ, 8 ГБ и 16 ГБ ОЗУ</label>
+          <textarea id="ans-p15" class="form-textarea" oninput="saveReportFields()" placeholder="4 ГБ ОЗУ: Initial 4096 МБ, Max 8192 МБ...&#10;8 ГБ ОЗУ: Initial 4096–8192 МБ, Max 12288 МБ...&#10;16 ГБ ОЗУ: ..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ans-p16" data-i18n="lblAns16">Задание Пары 16: Последовательность команд diskpart для безопасной подготовки новой флешки</label>
+          <textarea id="ans-p16" class="form-textarea" oninput="saveReportFields()" placeholder="diskpart -> list disk -> select disk X (проверить объём!) -> clean -> create partition primary -> format fs=exfat quick -> assign"></textarea>
+        </div>
+
+        <div class="report-actions">
+          <button type="button" class="btn btn-primary" onclick="copyReportText()" data-i18n="btnCopyRep">📋 Скопировать текст отчета (для iOS / мессенджеров)</button>
+          <button type="button" class="btn btn-outline-primary" onclick="downloadReportHtml()" data-i18n="btnDlRep">⬇ Скачать отчет (.html)</button>
+          <button type="button" class="btn" onclick="window.print()" data-i18n="btnPrintRep">🖨 Печать / Сохранить в PDF</button>
+        </div>
+
+        <div class="callout warning no-print" style="margin-top:18px; margin-bottom:0;">
+          <div class="callout-title" data-i18n="iosTipTitle">📱 Памятка для iPhone (Safari): сохранение в PDF или копирование</div>
+          <p data-i18n="iosTipText" style="margin-bottom:0; font-size:0.9rem;">
+            Нажмите <strong>«Печать / Сохранить в PDF»</strong> (или кнопку <strong>Поделиться</strong> внизу Safari → <strong>Напечатать</strong>). На экране предпросмотра разведите двумя пальцами (жест зума) по миниатюре страницы — она откроется как PDF. Затем нажмите <strong>Поделиться → Сохранить в Файлы</strong>. Либо нажмите <strong>«Скопировать текст отчета»</strong> и вставьте его прямо в LMS или мессенджер.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ========================================================================
+       STANDALONE VANILLA JAVASCRIPT
+       ======================================================================== -->
+  <script id="spo-main-script">
+    'use strict';
+
+    /* ------------------------------------------------------------------------
+       1. GLOBAL STATE & SHARED PORTAL KEYS
+       ------------------------------------------------------------------------ */
+    const KEY_LANG = 'spo_portal_lang';
+    const KEY_THEME = 'spo_portal_theme';
+    const KEY_REPORT = 'spo_lab15_16_report';
+
+    let currentLang = 'ru';
+    let currentTheme = 'dark';
+    try {
+      const sl = localStorage.getItem(KEY_LANG) || 'ru';
+      const st = localStorage.getItem(KEY_THEME) || 'dark';
+      currentLang = sl === 'kz' ? 'kz' : 'ru';
+      currentTheme = st === 'light' ? 'light' : 'dark';
+    } catch (e) {}
+
+    let quizScore = null;
+    let quizGraded = false;
+
+    /* ------------------------------------------------------------------------
+       2. FULL BILINGUAL DICTIONARY (RU & KZ)
+       ------------------------------------------------------------------------ */
+    const I18N = {
+      ru: {
+        backLink: '← Все лабы',
+        courseBadge: 'СПО • Пары 15–16',
+        downloadHtmlBtn: '⬇ Скачать .html',
+        portalTitle: 'Лабораторная работа 15–16: Виртуальная память (Pagefile) и Управление дисками',
+        portalSubtitle: 'Системное программное обеспечение • Индивидуальный интерактивный практикум',
+        tab1: '1. Полная лекция',
+        tab2: '2. Пара 15',
+        tab3: '3. Пара 16',
+        tab4: '4. Итоговый тест',
+        tab5: '5. Отчет и Сдача',
+
+        p15Tag: 'Пара 15 • Раздел 4 • 2 часа',
+        p15Title: 'Иерархия памяти: ОЗУ, виртуальная память и файл подкачки (Pagefile / Swap)',
+        p15Intro: 'Память компьютера устроена по принципу пирамиды: чем она быстрее, тем меньше её объём и выше цена за гигабайт — от регистров и кэша L1/L2/L3 процессора к оперативной памяти (ОЗУ / RAM) и далее к накопителям (NVMe SSD / HDD). Чтобы программы не «падали» при нехватке ОЗУ, ОС использует виртуальную память и файл подкачки (pagefile.sys в Windows, swap в Linux).',
+        p15AnalogyTitle: '🛠️ Жизненная аналогия: «Рабочий стол мастера (ОЗУ) и дальний шкаф на складе (Pagefile)»',
+        p15AnalogyText: 'ОЗУ — это большой рабочий стол мастера: всё, что лежит на столе, берётся за доли секунды. Когда открыто слишком много чертежей (вкладок браузера, 1С, IDE), место на столе заканчивается. Тогда помощник (Диспетчер памяти ОС) временно уносит редко используемые чертежи в дальний шкаф на складе — в pagefile.sys на диске. Почему при острой нехватке ОЗУ диск начинает «бешено шуршать»? Начинается трэшинг (Thrashing / Swapping): мастеру постоянно нужны чертежи из шкафа, и он тратит 90% времени на беготню туда-обратно вместо работы!',
+        svgMTitle: 'Иерархия памяти (Скорость ↑ / Объём ↓):',
+        svgMRam: 'ОЗУ / RAM (~60 нс • Стол)',
+        svgMSsd: 'NVMe SSD / Pagefile (~50 мкс)',
+        svgMHdd: 'HDD (~10 мс • Дальний склад)',
+        svgCTitle: 'Коммит памяти (Commit Limit) в Windows:',
+        svgCSub: 'Если Commit Charge > Limit → ошибка «Недостаточно памяти»',
+        svgHddB: '💿 HDD (Винил)', svgHddB1: 'Механическая головка', svgHddB2: 'Боится ударов и свопа',
+        svgSsdB: '⚡ NVMe SSD (Книга)', svgSsdB1: 'Чипы NAND + PCIe', svgSsdB2: 'Идеален для Pagefile',
+        p15TableTitle: 'Рекомендуемые профили файла подкачки (pagefile.sys)',
+        thRam: 'Объём ОЗУ', thInit: 'Исходный размер (Initial)', thMax: 'Максимальный размер (Max)', thProfile: 'Профиль задач и пояснение',
+
+        p16Tag: 'Пара 16 • 2 часа',
+        p16Title: 'Устройство накопителей (HDD vs SSD/NVMe) и управление дисками (diskmgmt.msc)',
+        p16Intro: 'Накопители принципиально отличаются по физике хранения данных. Перед тем как записать файлы на новый диск, ОС должна его инициализировать (выбрать таблицу разделов GPT или MBR), разбить на тома/разделы и отформатировать в файловую систему (NTFS, exFAT, ext4).',
+        p16AnalogyTitle: '💿 Жизненная аналогия: «Виниловый проигрыватель (HDD) против книги с закладками (SSD)»',
+        p16AnalogyText: 'HDD работает как виниловый проигрыватель: магнитные блины вращаются (5400–7200 об/мин), а механическая головка с иглой физически перемещается к нужной дорожке — на это уходят миллисекунды. SSD/NVMe — это книга с мгновенными электронными закладками: контроллер обращается к любой ячейке NAND-памяти напрямую без движущихся частей. А разметка диска в diskmgmt.msc — это планировка земельного участка: сначала ставим общий фундамент (GPT), затем делим на отдельные комнаты (тома C:, D:, E:), которые можно сжимать (Shrink) и расширять (Extend).',
+        p16TableTitle: 'Сравнение накопителей: HDD vs SATA SSD vs NVMe SSD (M.2 PCIe)',
+        thParam: 'Параметр',
+        p16RuleTitle: '⚠️ Золотое правило расширения тома (Extend Volume) в diskmgmt.msc',
+        p16RuleText: 'Стандартная оснастка diskmgmt.msc может расширить раздел ТОЛЬКО за счёт незанятого пространства (Unallocated), расположенного непосредственно СПРАВА от него. А при работе в консольной утилите diskpart всегда сначала проверяйте номер диска командой list disk, чтобы случайно не выполнить clean на системном накопителе!',
+
+        sim1Tag: 'Интерактивный тренажер 1 • Пара 15',
+        sim1Title: 'Симулятор виртуальной памяти, файла подкачки (pagefile.sys) и коммита',
+        sim1Desc: 'На учебном ПК установлено 8 ГБ ОЗУ, а файл подкачки сейчас лежит на медленном жёстком диске D: (HDD) и мал по объёму. Включите рабочие приложения, перенесите pagefile.sys на быстрый NVMe SSD (C:) и рассчитайте безопасный размер подкачки.',
+        btnReset: '↻ Сбросить стенд',
+        sim1Prog: 'Выполнено задач практикума:',
+        mPhysRam: 'Физическая ОЗУ (Рабочий стол)',
+        mCommit: 'Выделено (Commit Charge / Limit)',
+        mSwapSpeed: 'Состояние подкачки / Диск',
+        lblWorkloads: 'Запущенные программы (нагрузка на память):',
+        lblRamConfig: 'Объём ОЗУ ПК:',
+        lblPfDrive: 'Диск для pagefile.sys:',
+        lblPfSize: 'Размер pagefile.sys (МБ):',
+        btnApplyPf: '✓ Применить настройки pagefile.sys',
+        btnCalcPf: '🧮 Подставить расчёт 1x ОЗУ (8192 МБ)',
+        cli15Title: '⌨️ Реальные команды Windows (PowerShell / CMD) и Linux (Swap) для Пары 15',
+        prac15Title: '📝 Индивидуальное практическое задание (Пара 15)',
+        prac15Desc: 'Рассчитайте оптимальные параметры файла подкачки (Initial и Max в МБ) для офисных ПК с 4 ГБ, 8 ГБ и 16 ГБ ОЗУ под разные профили задач (офис/браузер, 1С/бухгалтерия, графика/разработка) и объясните, почему нельзя полностью отключать pagefile.sys. Запишите расчёт во вкладке «5. Отчет и Сдача».',
+        goToReportBtn: 'Перейти к отчету →',
+
+        sim2Tag: 'Интерактивный тренажер 2 • Пара 16',
+        sim2Title: 'Симулятор «Управление дисками» (diskmgmt.msc) на виртуальном диске 500 ГБ',
+        sim2Desc: 'Перед вами новый виртуальный накопитель Disk 1 (500 ГБ NVMe). Выполните полный цикл администратора: инициализируйте его в GPT, создайте том, сожмите его (Shrink), создайте второй том, смените букву диска, а затем удалите второй том и расширьте первый (Extend).',
+        sim2Prog: 'Выполнено операций diskmgmt:',
+        cli16Title: '⌨️ Реальные команды Windows (diskpart / PowerShell) и Linux для Пары 16',
+        prac16Title: '📝 Индивидуальное практическое задание (Пара 16)',
+        prac16Desc: 'Изучите консольную утилиту diskpart и выпишите пошаговую последовательность команд для безопасной подготовки новой флешки (выбор диска, очистка clean, создание раздела, форматирование в NTFS/exFAT, назначение буквы), указав меры защиты от стирания системного диска. Оформите ответ во вкладке «5. Отчет и Сдача».',
+
+        quizTag: 'Итоговый контроль • 20 вопросов',
+        quizTitle: 'Тест по парам 15 и 16 (Виртуальная память, Pagefile, HDD/SSD и diskmgmt)',
+        quizCheckBtn: '✓ Проверить тест',
+        quizResetBtn: '↻ Сбросить',
+
+        repTag: 'Индивидуальный отчет • Сдача работы',
+        repTitle: 'Отчет по лабораторной работе 15–16',
+        repIntro: 'Заполните данные студента и практические задания. Статусы тренажеров и балл за итоговый тест подставляются автоматически.',
+        repSim1Lbl: 'Практика 15 (Pagefile и Коммит)',
+        repSim2Lbl: 'Практика 16 (diskmgmt.msc)',
+        repQuizLbl: 'Итоговый тест (20 вопросов)',
+        lblName: 'ФИО студента',
+        lblGroup: 'Группа',
+        lblDate: 'Дата выполнения',
+        lblAns15: 'Задание Пары 15: Расчёт оптимального файла подкачки для ПК с 4 ГБ, 8 ГБ и 16 ГБ ОЗУ',
+        lblAns16: 'Задание Пары 16: Последовательность команд diskpart для безопасной подготовки новой флешки',
+        btnCopyRep: '📋 Скопировать текст отчета (для iOS / мессенджеров)',
+        btnDlRep: '⬇ Скачать отчет (.html)',
+        btnPrintRep: '🖨 Печать / Сохранить в PDF',
+        iosTipTitle: '📱 Памятка для iPhone (Safari): сохранение в PDF или копирование',
+        iosTipText: 'Нажмите «Печать / Сохранить в PDF» (или кнопку Поделиться внизу Safari → Напечатать). На экране предпросмотра разведите двумя пальцами (жест зума) по миниатюре страницы — она откроется как PDF. Затем нажмите Поделиться → Сохранить в Файлы. Либо нажмите «Скопировать текст отчета» и вставьте его прямо в LMS или мессенджер.',
+
+        copyBtn: 'Копировать',
+        toastCopied: 'Скопировано в буфер обмена!',
+        toastPortalSaved: 'Файл spo_lab_15_16.html скачан!',
+        toastRepSaved: 'Отчет (.html) скачан!',
+        doneText: 'Выполнено',
+        notDoneText: 'Не выполнено'
+      },
+      kz: {
+        backLink: '← Барлық лабтар',
+        courseBadge: 'ЖБҚ • 15–16 жұптар',
+        downloadHtmlBtn: '⬇ .html жүктеу',
+        portalTitle: 'Зертханалық жұмыс 15–16: Виртуалды жад (Pagefile) және Дискілерді басқару',
+        portalSubtitle: 'Жүйелік бағдарламалық қамтамасыз ету • Жеке интерактивті практикум',
+        tab1: '1. Толық дәріс',
+        tab2: '2. 15-жұп',
+        tab3: '3. 16-жұп',
+        tab4: '4. Қорытынды тест',
+        tab5: '5. Есеп және Тапсыру',
+
+        p15Tag: '15-жұп • 4-бөлім • 2 сағат',
+        p15Title: 'Жад иерархиясы: ЖЖҚ (ОЗУ), виртуалды жад және ауыстыру файлы (Pagefile / Swap)',
+        p15Intro: 'Компьютер жады пирамида қағидаты бойынша құрылған: ол неғұрлым жылдам болса, көлемі соғұрлым аз және бағасы жоғары — процессор кэшінен (L1/L2/L3) жедел жадқа (ОЗУ / RAM), одан кейін жинақтағыштарға (NVMe SSD / HDD). ЖЖҚ жетіспегенде бағдарламалар құламауы үшін ОЖ виртуалды жадты және ауыстыру файлын (Windows-та pagefile.sys, Linux-те swap) пайдаланады.',
+        p15AnalogyTitle: '🛠️ Өмірлік аналогия: «Шебердің жұмыс үстелі (ОЗУ) және қоймадағы алыс шкаф (Pagefile)»',
+        p15AnalogyText: 'ОЗУ — шебердің үлкен жұмыс үстелі: үстелде жатқанның бәрі секундтың үлесінде алынады. Сызбалар (браузер қойындылары, 1С, IDE) тым көп ашылғанда орын таусылады. Сол кезде ОЖ жад диспетчері сирек қолданылатын беттерді уақытша дискідегі pagefile.sys «шкафына» апарады. ЖЖҚ жетіспегенде диск неге қатты шулайды? Трэшинг (Thrashing / Swapping) басталады: жүйе жұмыстың орнына үздіксіз шкафқа жүгіреді!',
+        svgMTitle: 'Жад иерархиясы (Жылдамдық ↑ / Көлем ↓):',
+        svgMRam: 'ЖЖҚ / RAM (~60 нс • Үстел)',
+        svgMSsd: 'NVMe SSD / Pagefile (~50 мкс)',
+        svgMHdd: 'HDD (~10 мс • Алыс қойма)',
+        svgCTitle: 'Windows-тағы жад коммиті (Commit Limit):',
+        svgCSub: 'Commit Charge > Limit болса → «Жад жеткіліксіз» қатесі',
+        svgHddB: '💿 HDD (Винил)', svgHddB1: 'Механикалық бастиек', svgHddB2: 'Соққы мен свопқа сезімтал',
+        svgSsdB: '⚡ NVMe SSD (Кітап)', svgSsdB1: 'NAND чиптері + PCIe', svgSsdB2: 'Pagefile үшін мінсіз',
+        p15TableTitle: 'Ауыстыру файлының (pagefile.sys) ұсынылатын профильдері',
+        thRam: 'ОЗУ көлемі', thInit: 'Бастапқы өлшем (Initial)', thMax: 'Максималды өлшем (Max)', thProfile: 'Міндет профилі және түсіндірме',
+
+        p16Tag: '16-жұп • 2 сағат',
+        p16Title: 'Жинақтағыштар құрылысы (HDD vs SSD/NVMe) және дискілерді басқару (diskmgmt.msc)',
+        p16Intro: 'Жинақтағыштар деректерді сақтау физикасы бойынша түбегейлі ерекшеленеді. Жаңа дискіге файл жазбас бұрын ОЖ оны инициализациялауы (GPT немесе MBR), томдарға бөлуі және файлдық жүйеге (NTFS, exFAT, ext4) пішімдеуі тиіс.',
+        p16AnalogyTitle: '💿 Өмірлік аналогия: «Инелі винил ойнатқыш (HDD) және лездік бетбелгілі кітап (SSD)»',
+        p16AnalogyText: 'HDD винил ойнатқыш сияқты жұмыс істейді: магниттік дискілер айналады, ал механикалық бастиек қажетті жолаққа жылжиды. SSD/NVMe — электронды бетбелгілері бар кітап: контроллер кез келген NAND ұяшығына тікелей әрі лезде жүгінеді. Ал diskmgmt.msc-де дискіні бөлу — жер телімін бөлмелерге (C:, D:, E: томдарына) жоспарлау сияқты.',
+        p16TableTitle: 'Жинақтағыштарды салыстыру: HDD vs SATA SSD vs NVMe SSD (M.2 PCIe)',
+        thParam: 'Параметр',
+        p16RuleTitle: '⚠️ diskmgmt.msc-де томды кеңейтудің (Extend Volume) алтын ережесі',
+        p16RuleText: 'Стандартты diskmgmt.msc бөлімді ТЕК оның дәл ОҢ ЖАҒЫНДА орналасқан бос кеңістік (Unallocated) есебінен кеңейте алады. Ал diskpart утилитасында жүйелік дискіні байқаусызда өшіріп алмау үшін әрқашан list disk арқылы нөмірін тексеріңіз!',
+
+        sim1Tag: 'Интерактивті тренажер 1 • 15-жұп',
+        sim1Title: 'Виртуалды жад, ауыстыру файлы (pagefile.sys) және коммит симуляторы',
+        sim1Desc: 'Оқу ДК-де 8 ГБ ОЗУ орнатылған, ал ауыстыру файлы баяу D: (HDD) дискісінде жатыр. Бағдарламаларды іске қосып, pagefile.sys файлын жылдам NVMe SSD (C:) дискісіне көшіріп, қауіпсіз көлемін баптаңыз.',
+        btnReset: '↻ Стендті қайта бастау',
+        sim1Prog: 'Орындалған практикум міндеттері:',
+        mPhysRam: 'Физикалық ОЗУ (Жұмыс үстелі)',
+        mCommit: 'Бөлінген жад (Commit Charge / Limit)',
+        mSwapSpeed: 'Ауыстыру күйі / Диск',
+        lblWorkloads: 'Іске қосылған бағдарламалар (жад жүктемесі):',
+        lblRamConfig: 'ДК ОЗУ көлемі:',
+        lblPfDrive: 'pagefile.sys дискісі:',
+        lblPfSize: 'pagefile.sys өлшемі (МБ):',
+        btnApplyPf: '✓ pagefile.sys баптауын қолдану',
+        btnCalcPf: '🧮 1x ОЗУ есебін қою (8192 МБ)',
+        cli15Title: '⌨️ 15-жұпқа арналған нақты Windows (PowerShell / CMD) және Linux (Swap) командалары',
+        prac15Title: '📝 Жеке практикалық тапсырма (15-жұп)',
+        prac15Desc: '4 ГБ, 8 ГБ және 16 ГБ ОЗУ бар кеңсе ДК-лері үшін әртүрлі міндет профильдері бойынша ауыстыру файлының оңтайлы параметрлерін (Initial / Max) есептеңіз және pagefile.sys-ті толық өшіруге неге болмайтынын түсіндіріңіз. «5. Есеп және Тапсыру» қойындысында толтырыңыз.',
+        goToReportBtn: 'Есепке өту →',
+
+        sim2Tag: 'Интерактивті тренажер 2 • 16-жұп',
+        sim2Title: '«Дискілерді басқару» (diskmgmt.msc) симуляторы — 500 ГБ виртуалды диск',
+        sim2Desc: 'Алдыңызда жаңа Disk 1 (500 ГБ NVMe) жинақтағышы тұр. Толық әкімші циклін орындаңыз: GPT инициализациясы, том құру, сығу (Shrink), екінші том құру, әрпін ауыстыру, содан кейін екінші томды жойып біріншісін кеңейту (Extend).',
+        sim2Prog: 'Орындалған diskmgmt операциялары:',
+        cli16Title: '⌨️ 16-жұпқа арналған нақты Windows (diskpart / PowerShell) және Linux командалары',
+        prac16Title: '📝 Жеке практикалық тапсырма (16-жұп)',
+        prac16Desc: 'diskpart консольдік утилитасын зерттеп, жаңа флешканы қауіпсіз дайындау командаларының ретін (list disk, select disk, clean, create partition, format, assign) жазыңыз. «5. Есеп және Тапсыру» қойындысында толтырыңыз.',
+
+        quizTag: 'Қорытынды бақылау • 20 сұрақ',
+        quizTitle: '15 және 16-жұптар бойынша тест (Виртуалды жад, Pagefile, HDD/SSD және diskmgmt)',
+        quizCheckBtn: '✓ Тестті тексеру',
+        quizResetBtn: '↻ Қайта бастау',
+
+        repTag: 'Жеке есеп • Жұмысты тапсыру',
+        repTitle: '15–16 зертханалық жұмыс бойынша есеп',
+        repIntro: 'Студент деректерін және практикалық тапсырмаларды толтырыңыз. Тренажерлер күйі мен қорытынды тест ұпайы автоматты түрде қойылады.',
+        repSim1Lbl: '15-жұп практикасы (Pagefile және Коммит)',
+        repSim2Lbl: '16-жұп практикасы (diskmgmt.msc)',
+        repQuizLbl: 'Қорытынды тест (20 сұрақ)',
+        lblName: 'Студенттің аты-жөні',
+        lblGroup: 'Тобы',
+        lblDate: 'Орындау күні',
+        lblAns15: '15-жұп тапсырмасы: 4 ГБ, 8 ГБ және 16 ГБ ОЗУ бар ДК үшін ауыстыру файлын есептеу',
+        lblAns16: '16-жұп тапсырмасы: Жаңа флешканы қауіпсіз дайындауға арналған diskpart командаларының реті',
+        btnCopyRep: '📋 Есеп мәтінін көшіру (iOS / мессенджерлер үшін)',
+        btnDlRep: '⬇ Есепті жүктеу (.html)',
+        btnPrintRep: '🖨 Басып шығару / PDF сақтау',
+        iosTipTitle: '📱 iPhone (Safari) жаднамасы: PDF сақтау немесе көшіру',
+        iosTipText: '«Басып шығару / PDF сақтау» батырмасын басыңыз (немесе Safari төменгі жағындағы Бөлісу → Басып шығару). Алдын ала қарау экранында бет миниатюрасын екі саусақпен созыңыз — ол PDF болып ашылады. Содан кейін Бөлісу → Файлдарға сақтау тармағын таңдаңыз.',
+
+        copyBtn: 'Көшіру',
+        toastCopied: 'Алмасу буферіне көшірілді!',
+        toastPortalSaved: 'spo_lab_15_16.html файлы жүктелді!',
+        toastRepSaved: 'Есеп (.html) жүктелді!',
+        doneText: 'Орындалды',
+        notDoneText: 'Орындалмады'
+      }
+    };
+
+    /* ------------------------------------------------------------------------
+       3. LECTURE TABLES & CLI COMMANDS
+       ------------------------------------------------------------------------ */
+    const PAGEFILE_TABLE = [
+      { ram: '4 ГБ (4096 MB)', init: '4096 MB (1x)', max: '8192 MB (2x)', ru: 'Офис + браузер: физической ОЗУ впритык, подкачка критически важна и обязана лежать на SSD.', kz: 'Кеңсе + браузер: физикалық ОЗУ жетіспейді, подкачка SSD-де міндетті түрде болуы керек.' },
+      { ram: '8 ГБ (8192 MB)', init: '4096–8192 MB', max: '12288 MB (1.5x)', ru: 'Стандартный офисный / учебный ПК (1С, IDE, Chrome). Обеспечивает запас коммита и запись мини-дампов BSOD.', kz: 'Стандартты кеңсе / оқу ДК (1С, IDE, Chrome). Коммит қоры мен BSOD дамптарын қамтамасыз етеді.' },
+      { ram: '16 ГБ (16384 MB)', init: '4096 MB', max: '16384 MB (1x)', ru: 'Разработка, графика, виртуалки. Полностью отключать нельзя — часть приложений требует коммит в pagefile.', kz: 'Әзірлеу, графика, виртуалды машиналар. Толық өшіруге болмайды — кейбір бағдарламалар коммит талап етеді.' }
+    ];
+
+    const STORAGE_TABLE = [
+      { paramRu: 'Принцип работы', paramKz: 'Жұмыс принципі', hddRu: 'Магнитные блины + подвижная головка', hddKz: 'Магниттік дискілер + жылжымалы бастиек', sataRu: 'Микросхемы NAND + шина SATA III', sataKz: 'NAND чиптері + SATA III шинасы', nvmeRu: 'Микросхемы NAND + шина PCIe (M.2)', nvmeKz: 'NAND чиптері + PCIe (M.2) шинасы' },
+      { paramRu: 'Скорость чтения/записи', paramKz: 'Оқу/жазу жылдамдығы', hddRu: '100–200 MB/s', hddKz: '100–200 MB/s', sataRu: '500–560 MB/s', sataKz: '500–560 MB/s', nvmeRu: '3000–7400+ MB/s', nvmeKz: '3000–7400+ MB/s' },
+      { paramRu: 'Время доступа (Latency)', paramKz: 'Қолжетімділік кідірісі', hddRu: '8–15 мс (медленно)', hddKz: '8–15 мс (баяу)', sataRu: '~0.1 мс', sataKz: '~0.1 мс', nvmeRu: '~0.02–0.05 мс (мгновенно)', nvmeKz: '~0.02–0.05 мс (лезде)' },
+      { paramRu: 'Дефрагментация / TRIM', paramKz: 'Дефрагментация / TRIM', hddRu: 'Нужна дефрагментация', hddKz: 'Дефрагментация қажет', sataRu: 'Только TRIM (без дефрагментации!)', sataKz: 'Тек TRIM (дефрагментациясыз!)', nvmeRu: 'Только TRIM (ресурс ячеек TBW)', nvmeKz: 'Тек TRIM (TBW ресурсы)' },
+      { paramRu: 'Лучшее применение', paramKz: 'Ең тиімді қолданысы', hddRu: 'Холодные архивы, бэкапы, видеонаблюдение', hddKz: 'Архивтер, бэкаптар, бейнебақылау', sataRu: 'Апгрейд старых ПК и ноутбуков', sataKz: 'Ескі ДК мен ноутбуктерді жаңарту', nvmeRu: 'ОС Windows/Linux, Pagefile, игры, БД', nvmeKz: 'Windows/Linux ОЖ, Pagefile, ойындар, ДҚ' }
+    ];
+
+    const CLI_15 = [
+      { cmd: 'SystemPropertiesPerformance.exe', ru: 'Открыть окно «Параметры быстродействия» → Дополнительно → Виртуальная память', kz: '«Жылдамдық параметрлері» → Қосымша → Виртуалды жад терезесін ашу' },
+      { cmd: 'Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, CurrentUsage, PeakUsage', ru: 'PowerShell: проверить расположение, размер и пиковое использование pagefile.sys', kz: 'PowerShell: pagefile.sys орналасуын, өлшемін және пиктік жүктемесін тексеру' },
+      { cmd: 'wmic pagefile list /format:list', ru: 'CMD: быстро вывести параметры активных файлов подкачки в системе', kz: 'CMD: жүйедегі белсенді ауыстыру файлдарының параметрлерін шығару' },
+      { cmd: 'free -h && swapon --show', ru: 'Linux: показать объём ОЗУ, активный swap-раздел/файл и его загрузку', kz: 'Linux: ОЗУ көлемін және белсенді swap файлын көрсету' }
+    ];
+
+    const CLI_16 = [
+      { cmd: 'diskmgmt.msc', ru: 'Открыть графическую оснастку «Управление дисками» Windows', kz: 'Windows графикалық «Дискілерді басқару» оснасткасын ашу' },
+      { cmd: 'diskpart  ->  list disk  ->  select disk 2  ->  clean  ->  convert gpt  ->  create partition primary  ->  format fs=exfat quick label="USB_DATA"  ->  assign', ru: 'Последовательность команд diskpart для безопасной подготовки новой флешки (обязательно проверьте номер после list disk!)', kz: 'Жаңа флешканы қауіпсіз дайындауға арналған diskpart командаларының реті (list disk-тен кейін нөмірін тексеріңіз!)' },
+      { cmd: 'Get-Disk | Format-Table Number, FriendlyName, PartitionStyle, OperationalStatus, Size', ru: 'PowerShell: вывести все диски, стиль разметки (GPT/MBR) и их размер', kz: 'PowerShell: барлық дискілерді, бөлу стилін (GPT/MBR) және көлемін шығару' },
+      { cmd: 'lsblk -f', ru: 'Linux: наглядное дерево дисков, разделов, файловых систем и точек монтирования', kz: 'Linux: дискілер, бөлімдер және файлдық жүйелер ағашын көрсету' }
+    ];
+
+    /* ------------------------------------------------------------------------
+       4. SIMULATOR 1: VIRTUAL MEMORY & PAGEFILE (PAIR 15)
+       ------------------------------------------------------------------------ */
+    const WORKLOADS = [
+      { id: 'os', name: 'Windows 11 + Drivers', mb: 2400, locked: true, on: true },
+      { id: 'chrome', name: 'Chrome (30 вкладок)', mb: 3400, locked: false, on: true },
+      { id: '1c', name: '1С:Бухгалтерия', mb: 2200, locked: false, on: true },
+      { id: 'ide', name: 'IntelliJ IDEA / VS Code', mb: 2600, locked: false, on: false },
+      { id: 'render', name: 'Photoshop / Premiere', mb: 3200, locked: false, on: false }
+    ];
+
+    let s1 = {
+      drive: 'hdd',
+      pfSizeMb: 2048,
+      missions: { movedSsd: false, sizedSafe: false, stressPassed: false },
+      logs: []
+    };
+
+    function addP15Log(ru, kz, type = 'info') {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      s1.logs.unshift({ ts, ru, kz, type });
+      if (s1.logs.length > 20) s1.logs.pop();
+      renderP15Console();
+    }
+
+    function renderP15Console() {
+      const el = document.getElementById('p15-console');
+      if (!el) return;
+      if (!s1.logs.length) {
+        el.innerHTML = `<div class="log-line log-info">[pagefile.sys] ${currentLang === 'ru' ? 'Текущий pagefile.sys (2048 МБ) расположен на медленном HDD D:. Перенесите его на NVMe SSD C: и увеличьте объём!' : 'Ағымдағы pagefile.sys (2048 МБ) баяу HDD D: дискісінде. Оны NVMe SSD C: дискісіне көшіріп, көлемін арттырыңыз!'}</div>`;
+        return;
+      }
+      el.innerHTML = s1.logs.map(l => `<div class="log-line log-${l.type}">[${l.ts}] ${currentLang === 'ru' ? l.ru : l.kz}</div>`).join('');
+    }
+
+    function renderSim1() {
+      const mWrap = document.getElementById('sim1-missions');
+      if (mWrap) {
+        const list = currentLang === 'ru'
+          ? [
+              { ok: s1.missions.movedSsd, t: '1. Перенести pagefile.sys с медленного HDD (D:) на быстрый NVMe SSD (C:) и нажать «Применить».' },
+              { ok: s1.missions.sizedSafe, t: '2. Задать безопасный размер подкачки (≥ 4096 МБ, оптимально 8192 МБ для 8 ГБ ОЗУ).' },
+              { ok: s1.missions.stressPassed, t: '3. Запустить нагрузку > 10 ГБ (включить IDE или Photoshop) и убедиться, что коммит выдерживает без ошибки Out of Memory.' }
+            ]
+          : [
+              { ok: s1.missions.movedSsd, t: '1. pagefile.sys файлын баяу HDD (D:) дискісінен жылдам NVMe SSD (C:) дискісіне көшіріп, «Қолдану» басу.' },
+              { ok: s1.missions.sizedSafe, t: '2. Қауіпсіз ауыстыру көлемін (≥ 4096 МБ, 8 ГБ ОЗУ үшін оңтайлы 8192 МБ) орнату.' },
+              { ok: s1.missions.stressPassed, t: '3. > 10 ГБ жүктеме қосып (IDE немесе Photoshop), Out of Memory қатесінсіз коммитті тексеру.' }
+            ];
+        mWrap.innerHTML = list.map(m => `<div class="mission-card ${m.ok ? 'done' : ''}"><strong>${m.ok ? '✅ ' : '⬜ '}</strong>${m.t}</div>`).join('');
+      }
+
+      const doneCnt = [s1.missions.movedSsd, s1.missions.sizedSafe, s1.missions.stressPassed].filter(Boolean).length;
+      document.getElementById('sim1-count').textContent = `${doneCnt} / 3`;
+      document.getElementById('sim1-fill').style.width = `${(doneCnt / 3) * 100}%`;
+
+      // Workloads
+      const wlWrap = document.getElementById('p15-workloads');
+      wlWrap.innerHTML = WORKLOADS.map((w, i) => `
+        <button type="button" class="wl-chip ${w.on ? 'active' : ''}" onclick="toggleWorkload(${i})">
+          ${w.on ? '✓ ' : '+ '}${w.name} (${(w.mb / 1024).toFixed(1)} GB)
+        </button>
+      `).join('');
+
+      updateSim1();
+      renderP15Console();
+      updateReportSummary();
+    }
+
+    function toggleWorkload(idx) {
+      if (WORKLOADS[idx].locked) return;
+      WORKLOADS[idx].on = !WORKLOADS[idx].on;
+      renderSim1();
+    }
+
+    function updateSim1() {
+      const ramMb = Number(document.getElementById('pf-ram-select').value);
+      const demandMb = WORKLOADS.filter(w => w.on).reduce((s, w) => s + w.mb, 0);
+      const effPfMb = s1.drive === 'none' ? 0 : s1.pfSizeMb;
+      const commitLimitMb = ramMb + effPfMb;
+
+      const physUsedMb = Math.min(ramMb, demandMb);
+      const physPct = Math.min(100, Math.round((physUsedMb / ramMb) * 100));
+      const commitPct = Math.min(100, Math.round((demandMb / Math.max(1, commitLimitMb)) * 100));
+      const swappedMb = Math.max(0, demandMb - ramMb);
+
+      document.getElementById('p15-ram-val').textContent = `${(physUsedMb / 1024).toFixed(1)} / ${(ramMb / 1024).toFixed(0)} GB`;
+      const ramBar = document.getElementById('p15-ram-bar');
+      ramBar.style.width = `${physPct}%`;
+      ramBar.style.background = physPct >= 95 ? 'var(--warning)' : 'var(--secondary)';
+
+      document.getElementById('p15-commit-val').textContent = `${(demandMb / 1024).toFixed(1)} / ${(commitLimitMb / 1024).toFixed(1)} GB`;
+      const cBar = document.getElementById('p15-commit-bar');
+      cBar.style.width = `${commitPct}%`;
+      cBar.style.background = demandMb > commitLimitMb ? 'var(--danger)' : (commitPct > 85 ? 'var(--warning)' : 'var(--emerald)');
+
+      const swEl = document.getElementById('p15-swap-state');
+      if (demandMb > commitLimitMb) {
+        swEl.textContent = currentLang === 'ru' ? '⛔ Out of Memory (Сбой!)' : '⛔ Жад жеткіліксіз (Қате!)';
+        swEl.style.color = 'var(--danger)';
+      } else if (swappedMb > 0 && s1.drive === 'hdd') {
+        swEl.textContent = currentLang === 'ru' ? `⚠ Трэшинг HDD (${(swappedMb/1024).toFixed(1)} GB)` : `⚠ HDD трэшингі (${(swappedMb/1024).toFixed(1)} GB)`;
+        swEl.style.color = 'var(--danger)';
+      } else if (swappedMb > 0 && s1.drive === 'ssd') {
+        swEl.textContent = currentLang === 'ru' ? `✓ Быстрый SSD Swap (${(swappedMb/1024).toFixed(1)} GB)` : `✓ Жылдам SSD Swap (${(swappedMb/1024).toFixed(1)} GB)`;
+        swEl.style.color = 'var(--emerald)';
+        if (demandMb > 10240 && s1.missions.movedSsd && s1.missions.sizedSafe && !s1.missions.stressPassed) {
+          s1.missions.stressPassed = true;
+          addP15Log('УСПЕХ (Миссия 3): Стресс-тест > 10 ГБ пройден на NVMe SSD без вылетов Out of Memory!', 'СӘТТІ (3-миссия): > 10 ГБ стресс-тесті NVMe SSD-де сәтті өтті!', 'ok');
+          showToast(currentLang === 'ru' ? '✅ Миссия 3 выполнена! Стресс-тест коммита пройден.' : '✅ 3-миссия орындалды! Стресс-тест сәтті өтті.');
+          renderSim1();
+        }
+      } else {
+        swEl.textContent = currentLang === 'ru' ? '✓ Вмещается в ОЗУ (OK)' : '✓ ОЗУ-ға сыяды (OK)';
+        swEl.style.color = 'var(--emerald)';
+      }
+    }
+
+    function calcRecommendedPf() {
+      const ramMb = Number(document.getElementById('pf-ram-select').value);
+      document.getElementById('pf-drive-select').value = 'ssd';
+      document.getElementById('pf-size-mb').value = ramMb;
+      showToast(currentLang === 'ru' ? `Подставлено: C: (NVMe SSD), ${ramMb} МБ. Нажмите «Применить».` : `Қойылды: C: (NVMe SSD), ${ramMb} МБ. «Қолдану» басыңыз.`);
+    }
+
+    function applyPagefileSettings() {
+      const drv = document.getElementById('pf-drive-select').value;
+      const sz = Math.max(0, Math.min(32768, parseInt(document.getElementById('pf-size-mb').value, 10) || 0));
+      s1.drive = drv;
+      s1.pfSizeMb = drv === 'none' ? 0 : sz;
+
+      if (drv === 'none') {
+        addP15Log('⚠ ВНИМАНИЕ: Файл подкачки отключён! Commit Limit равен только физической ОЗУ — при пиковой нагрузке программы закроются с ошибкой.', '⚠ НАЗАР АУДАРЫҢЫЗ: Ауыстыру файлы өшірілді! Жүктемеде бағдарламалар жабылуы мүмкін.', 'warn');
+      } else if (drv === 'ssd') {
+        s1.missions.movedSsd = true;
+        addP15Log(`✓ pagefile.sys (${sz} МБ) успешно перенесён на быстрый NVMe SSD (C:).`, `✓ pagefile.sys (${sz} МБ) жылдам NVMe SSD (C:) дискісіне көшірілді.`, 'ok');
+        if (sz >= 4096) {
+          s1.missions.sizedSafe = true;
+          addP15Log(`✓ Задан безопасный объём подкачки ${sz} МБ. Теперь включите IDE или Photoshop для стресс-теста > 10 ГБ!`, `✓ Қауіпсіз көлем (${sz} МБ) орнатылды. Енді > 10 ГБ стресс-тестін қосыңыз!`, 'ok');
+        }
+      } else {
+        addP15Log(`pagefile.sys (${sz} МБ) оставлен на медленном HDD (D:). Рекомендуется перенести на C: (NVMe SSD).`, `pagefile.sys (${sz} МБ) баяу HDD-де қалды. C: (NVMe SSD) дискісіне көшіріңіз.`, 'warn');
+      }
+      renderSim1();
+    }
+
+    function resetSim1() {
+      WORKLOADS.forEach(w => { w.on = (w.id === 'os' || w.id === 'chrome' || w.id === '1c'); });
+      document.getElementById('pf-ram-select').value = '8192';
+      document.getElementById('pf-drive-select').value = 'hdd';
+      document.getElementById('pf-size-mb').value = '2048';
+      s1 = { drive: 'hdd', pfSizeMb: 2048, missions: { movedSsd: false, sizedSafe: false, stressPassed: false }, logs: [] };
+      renderSim1();
+    }
+
+    /* ------------------------------------------------------------------------
+       5. SIMULATOR 2: DISK MANAGEMENT (DISKMGMT.MSC — PAIR 16)
+       ------------------------------------------------------------------------ */
+    function createSim2State() {
+      return {
+        initialized: false,
+        style: null,
+        selectedIdx: 0,
+        segments: [
+          { type: 'uninit', size: 500, label: 'Not Initialized', letter: '', fs: '' }
+        ],
+        missions: { gptInit: false, shrunkAndSecond: false, letterChanged: false, extendedBack: false },
+        logs: []
+      };
+    }
+
+    let s2 = createSim2State();
+
+    function addP16Log(ru, kz, type = 'info') {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      s2.logs.unshift({ ts, ru, kz, type });
+      if (s2.logs.length > 20) s2.logs.pop();
+      renderP16Console();
+    }
+
+    function renderP16Console() {
+      const el = document.getElementById('p16-console');
+      if (!el) return;
+      if (!s2.logs.length) {
+        el.innerHTML = `<div class="log-line log-info">[diskmgmt.msc] ${currentLang === 'ru' ? 'Обнаружен новый виртуальный Disk 1 (500 ГБ). Сначала инициализируйте его в GPT.' : 'Жаңа виртуалды Disk 1 (500 ГБ) табылды. Алдымен оны GPT ретінде инициализациялаңыз.'}</div>`;
+        return;
+      }
+      el.innerHTML = s2.logs.map(l => `<div class="log-line log-${l.type}">[${l.ts}] ${currentLang === 'ru' ? l.ru : l.kz}</div>`).join('');
+    }
+
+    function renderSim2() {
+      const mWrap = document.getElementById('sim2-missions');
+      if (mWrap) {
+        const list = currentLang === 'ru'
+          ? [
+              { ok: s2.missions.gptInit, t: '1. Инициализировать Disk 1 в GPT и создать простой том E: (500 ГБ).' },
+              { ok: s2.missions.shrunkAndSecond, t: '2. Сжать том E: (Shrink на 200 ГБ) и создать второй том F: на свободном месте.' },
+              { ok: s2.missions.letterChanged, t: '3. Изменить букву второго тома F: на Z:.' },
+              { ok: s2.missions.extendedBack, t: '4. Удалить правый том Z: и расширить том E: (Extend) обратно до 500 ГБ.' }
+            ]
+          : [
+              { ok: s2.missions.gptInit, t: '1. Disk 1-ді GPT ретінде инициализациялап, E: (500 ГБ) томын құру.' },
+              { ok: s2.missions.shrunkAndSecond, t: '2. E: томын 200 ГБ-қа сығып (Shrink), бос орында F: томын құру.' },
+              { ok: s2.missions.letterChanged, t: '3. Екінші томның әрпін F:-тен Z:-ке ауыстыру.' },
+              { ok: s2.missions.extendedBack, t: '4. Оң жақтағы Z: томын жойып, E: томын 500 ГБ-қа дейін кеңейту (Extend).' }
+            ];
+        mWrap.innerHTML = list.map(m => `<div class="mission-card ${m.ok ? 'done' : ''}"><strong>${m.ok ? '✅ ' : '⬜ '}</strong>${m.t}</div>`).join('');
+      }
+
+      const cnt = [s2.missions.gptInit, s2.missions.shrunkAndSecond, s2.missions.letterChanged, s2.missions.extendedBack].filter(Boolean).length;
+      document.getElementById('sim2-count').textContent = `${cnt} / 4`;
+      document.getElementById('sim2-fill').style.width = `${(cnt / 4) * 100}%`;
+
+      // Disk Header
+      document.getElementById('disk1-header-lbl').textContent = s2.initialized
+        ? `Disk 1 — 500 GB NVMe (${currentLang === 'ru' ? 'В сети / Базовый' : 'Желіде / Базалық'})`
+        : `Disk 1 — 500 GB NVMe (${currentLang === 'ru' ? 'Не инициализирован' : 'Инициализацияланбаған'})`;
+      const badge = document.getElementById('disk1-style-badge');
+      badge.textContent = s2.initialized ? `${s2.style} (Online)` : 'Unknown / Not Initialized';
+      badge.className = s2.initialized ? 'status-badge status-ok' : 'status-badge status-warn';
+
+      // Partition Strip
+      if (s2.selectedIdx >= s2.segments.length) s2.selectedIdx = 0;
+      const strip = document.getElementById('partition-strip');
+      strip.innerHTML = s2.segments.map((seg, i) => {
+        let cls = 'part-unalloc';
+        if (seg.type === 'uninit') cls = 'part-uninit';
+        else if (seg.type === 'ntfs') cls = i === 0 ? 'part-ntfs' : 'part-ntfs-2';
+
+        const title = seg.type === 'uninit'
+          ? (currentLang === 'ru' ? 'Не инициализирован' : 'Инициализацияланбаған')
+          : (seg.type === 'unalloc'
+              ? (currentLang === 'ru' ? 'Не распределена (Unallocated)' : 'Бөлінбеген (Unallocated)')
+              : `${seg.label} (${seg.letter}:)`);
+        const meta = seg.type === 'ntfs' ? `${seg.size} GB • ${seg.fs}` : `${seg.size} GB`;
+
+        return `
+          <div class="part-block ${cls} ${s2.selectedIdx === i ? 'selected' : ''}" style="flex:${seg.size} 1 0;" onclick="selectSegment(${i})">
+            <div class="part-title">${escapeHtml(title)}</div>
+            <div class="part-meta">${meta}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Action Panel
+      const panel = document.getElementById('disk-action-panel');
+      const cur = s2.segments[s2.selectedIdx];
+      let btns = '';
+
+      if (cur.type === 'uninit') {
+        btns = `
+          <button type="button" class="btn btn-primary btn-sm" onclick="diskAction('init_gpt')">⚡ ${currentLang === 'ru' ? 'Инициализировать как GPT' : 'GPT ретінде инициализациялау'}</button>
+          <button type="button" class="btn btn-sm" onclick="diskAction('init_mbr')">${currentLang === 'ru' ? 'Инициализировать как MBR' : 'MBR ретінде инициализациялау'}</button>
+        `;
+      } else if (cur.type === 'unalloc') {
+        const nextLet = s2.segments.some(x => x.letter === 'E') ? 'F' : 'E';
+        btns = `
+          <button type="button" class="btn btn-primary btn-sm" onclick="diskAction('create_vol')">➕ ${currentLang === 'ru' ? `Создать простой том (${nextLet}: NTFS, ${cur.size} ГБ)` : `Қарапайым том құру (${nextLet}: NTFS, ${cur.size} ГБ)`}</button>
+        `;
+      } else if (cur.type === 'ntfs') {
+        const hasRightUnalloc = (s2.selectedIdx + 1 < s2.segments.length) && (s2.segments[s2.selectedIdx + 1].type === 'unalloc');
+        const canShrink = cur.size >= 300;
+        btns = `
+          <button type="button" class="btn btn-outline-primary btn-sm" onclick="diskAction('shrink')" ${!canShrink ? 'disabled' : ''}>✂️ ${currentLang === 'ru' ? 'Сжать том (Shrink -200 ГБ)' : 'Томды сығу (Shrink -200 ГБ)'}</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="diskAction('extend')" ${!hasRightUnalloc ? 'disabled' : ''}>↔️ ${currentLang === 'ru' ? 'Расширить том (Extend)' : 'Томды кеңейту (Extend)'}</button>
+          <button type="button" class="btn btn-warning btn-sm" onclick="diskAction('letter')">🔤 ${currentLang === 'ru' ? 'Сменить букву диска (→ Z:)' : 'Диск әрпін ауыстыру (→ Z:)'}</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="diskAction('delete')">🗑 ${currentLang === 'ru' ? 'Удалить том' : 'Томды жою'}</button>
+        `;
+      }
+
+      panel.innerHTML = `
+        <div style="font-weight:700; margin-bottom:10px;">
+          ${currentLang === 'ru' ? 'Выбранный участок диска:' : 'Таңдалған диск бөлігі:'}
+          <code>${cur.type === 'ntfs' ? `${cur.letter}: (${cur.size} GB NTFS)` : `${cur.size} GB (${cur.type})`}</code>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">${btns}</div>
+      `;
+
+      renderP16Console();
+      updateReportSummary();
+    }
+
+    function selectSegment(i) {
+      s2.selectedIdx = i;
+      renderSim2();
+    }
+
+    function mergeAdjacentUnalloc() {
+      const merged = [];
+      for (const seg of s2.segments) {
+        if (merged.length && merged[merged.length - 1].type === 'unalloc' && seg.type === 'unalloc') {
+          merged[merged.length - 1].size += seg.size;
+        } else {
+          merged.push(seg);
+        }
+      }
+      s2.segments = merged;
+    }
+
+    function diskAction(act) {
+      const idx = s2.selectedIdx;
+      const cur = s2.segments[idx];
+
+      if (act === 'init_gpt' || act === 'init_mbr') {
+        s2.initialized = true;
+        s2.style = act === 'init_gpt' ? 'GPT' : 'MBR';
+        s2.segments = [{ type: 'unalloc', size: 500, label: 'Unallocated', letter: '', fs: '' }];
+        s2.selectedIdx = 0;
+        addP16Log(`Disk 1 инициализирован как ${s2.style}. Теперь создайте простой том E: (NTFS).`, `Disk 1 ${s2.style} ретінде инициализацияланды. Енді E: (NTFS) томын құрыңыз.`, 'ok');
+      } else if (act === 'create_vol') {
+        const hasE = s2.segments.some(x => x.letter === 'E');
+        const letter = hasE ? 'F' : 'E';
+        const label = hasE ? 'Archive' : 'Data';
+        s2.segments[idx] = { type: 'ntfs', size: cur.size, label, letter, fs: 'NTFS' };
+        addP16Log(`✓ Создан и отформатирован том ${label} (${letter}:) ${cur.size} ГБ NTFS.`, `✓ ${label} (${letter}:) ${cur.size} ГБ NTFS томы құрылды.`, 'ok');
+        if (s2.style === 'GPT' && letter === 'E') {
+          s2.missions.gptInit = true;
+          showToast(currentLang === 'ru' ? '✅ Миссия 1 выполнена! Disk 1 в GPT, том E: создан.' : '✅ 1-миссия орындалды! Disk 1 GPT, E: томы құрылды.');
+        }
+        if (letter === 'F') {
+          s2.missions.shrunkAndSecond = true;
+          showToast(currentLang === 'ru' ? '✅ Миссия 2 выполнена! Том сжат, создан второй том F:.' : '✅ 2-миссия орындалды! Екінші F: томы құрылды.');
+        }
+      } else if (act === 'shrink') {
+        cur.size -= 200;
+        s2.segments.splice(idx + 1, 0, { type: 'unalloc', size: 200, label: 'Unallocated', letter: '', fs: '' });
+        s2.selectedIdx = idx + 1;
+        addP16Log(`Том ${cur.letter}: сжат на 200 ГБ. Справа освободилось 200 ГБ Unallocated — создайте там том F:!`, `${cur.letter}: томы 200 ГБ-қа сығылды. Оң жақта F: томын құрыңыз!`, 'info');
+      } else if (act === 'letter') {
+        const oldL = cur.letter;
+        cur.letter = oldL === 'Z' ? 'F' : 'Z';
+        addP16Log(`✓ Буква тома изменена: ${oldL}: → ${cur.letter}:.`, `✓ Том әрпі өзгертілді: ${oldL}: → ${cur.letter}:.`, 'ok');
+        if (cur.letter === 'Z') {
+          s2.missions.letterChanged = true;
+          showToast(currentLang === 'ru' ? '✅ Миссия 3 выполнена! Буква диска изменена на Z:.' : '✅ 3-миссия орындалды! Диск әрпі Z: болды.');
+        }
+      } else if (act === 'delete') {
+        const oldL = cur.letter;
+        s2.segments[idx] = { type: 'unalloc', size: cur.size, label: 'Unallocated', letter: '', fs: '' };
+        mergeAdjacentUnalloc();
+        s2.selectedIdx = 0;
+        addP16Log(`Том ${oldL}: удалён, пространство стало Unallocated. Выберите том E: слева и нажмите «Расширить том (Extend)»!`, `${oldL}: томы жойылды. Сол жақтағы E: томын таңдап, «Кеңейту (Extend)» басыңыз!`, 'warn');
+      } else if (act === 'extend') {
+        const right = s2.segments[idx + 1];
+        if (right && right.type === 'unalloc') {
+          cur.size += right.size;
+          s2.segments.splice(idx + 1, 1);
+          addP16Log(`✓ Том ${cur.letter}: успешно расширен за счёт правого Unallocated до ${cur.size} ГБ!`, `✓ ${cur.letter}: томы ${cur.size} ГБ-қа дейін сәтті кеңейтілді!`, 'ok');
+          if (cur.size === 500 && s2.missions.shrunkAndSecond) {
+            s2.missions.extendedBack = true;
+            showToast(currentLang === 'ru' ? '✅ Миссия 4 выполнена! Том E: расширен обратно до 500 ГБ.' : '✅ 4-миссия орындалды! E: томы 500 ГБ-қа кеңейтілді.');
+          }
+        }
+      }
+      renderSim2();
+    }
+
+    function resetSim2() {
+      s2 = createSim2State();
+      renderSim2();
+    }
+
+    /* ------------------------------------------------------------------------
+       6. FINAL QUIZ: EXACTLY 20 QUESTIONS (5x A, 5x B, 5x C, 5x D)
+       Pattern: 2, 0, 1, 3, 2, 0, 3, 1, 0, 2, 3, 1, 0, 2, 3, 1, 3, 0, 1, 2
+       ------------------------------------------------------------------------ */
+    const QUIZ_DATA = [
+      { correct: 2, ru: { q: '1. Какой вид памяти в иерархии ПК является самым быстрым, но самым маленьким по объёму?', opts: ['Жёсткий диск HDD', 'Оперативная память DDR4/DDR5', 'Регистры и кэш L1/L2/L3 процессора', 'USB-флешка'], expl: 'Кэш процессора работает на частотах ядра с задержкой ~1 нс, но имеет объём в мегабайты.' }, kz: { q: '1. ДК жад иерархиясында қай жад ең жылдам, бірақ көлемі ең шағын?', opts: ['Қатты диск HDD', 'Жедел жад DDR4/DDR5', 'Процессор регистрлері мен L1/L2/L3 кэші', 'USB флешка'], expl: 'Процессор кэші ~1 нс кідіріспен жұмыс істейді, бірақ көлемі бірнеше мегабайт қана.' } },
+      { correct: 0, ru: { q: '2. Как называется системный файл подкачки виртуальной памяти в Windows?', opts: ['pagefile.sys', 'explorer.exe', 'bootmgr.efi', 'ntoskrnl.exe'], expl: 'Файл pagefile.sys (скрытый системный файл в корне диска) используется для подкачки страниц памяти.' }, kz: { q: '2. Windows-тағы виртуалды жадтың ауыстыру файлы қалай аталады?', opts: ['pagefile.sys', 'explorer.exe', 'bootmgr.efi', 'ntoskrnl.exe'], expl: 'pagefile.sys — жад беттерін ауыстыруға арналған жасырын жүйелік файл.' } },
+      { correct: 1, ru: { q: '3. Что в аналогии Пары 15 «Рабочий стол мастера и дальний шкаф» соответствует файлу подкачки?', opts: ['Сам процессор', 'Дальний шкаф на складе, куда временно уносят неиспользуемые чертежи', 'Монитор компьютера', 'Сетевой кабель'], expl: 'ОЗУ — это рабочий стол, а pagefile.sys на диске — дальний шкаф на складе.' }, kz: { q: '3. 15-жұптың «Шебердің жұмыс үстелі және алыс шкаф» аналогиясында ауыстыру файлына не сәйкес келеді?', opts: ['Процессордың өзі', 'Сирек қолданылатын сызбалар уақытша апарылатын қоймадағы алыс шкаф', 'Компьютер мониторы', 'Желілік кабель'], expl: 'ОЗУ — жұмыс үстелі, ал дискідегі pagefile.sys — алыс шкаф.' } },
+      { correct: 3, ru: { q: '4. Как называется ситуация, когда при острой нехватке ОЗУ система тратит почти всё время на перенос страниц между RAM и диском?', opts: ['Дефрагментация', 'Кэширование DNS', 'Разгон (Overclocking)', 'Трэшинг (Thrashing / Swapping)'], expl: 'Трэшинг возникает при переполнении ОЗУ: диск загружен на 100%, а программы почти не двигаются.' }, kz: { q: '4. ОЗУ жетіспегенде жүйенің барлық уақыты RAM мен диск арасында беттерді тасымалдауға кететін жағдай қалай аталады?', opts: ['Дефрагментация', 'DNS кэштеу', 'Үдету (Overclocking)', 'Трэшинг (Thrashing / Swapping)'], expl: 'Трэшинг кезінде диск 100% жүктеліп, бағдарламалар қатты тежеледі.' } },
+      { correct: 2, ru: { q: '5. Чему равен общий предел выделения виртуальной памяти (Commit Limit) в Windows?', opts: ['Только объёму кэша L3', 'Объёму видеопамяти GPU', 'Сумме физической ОЗУ и размера файла подкачки (RAM + Pagefile)', 'Свободному месту на флешке'], expl: 'Commit Limit = Физическая ОЗУ + pagefile.sys. Превышение лимита вызывает ошибку Out of Memory.' }, kz: { q: '5. Windows-та виртуалды жадтың жалпы бөлу шегі (Commit Limit) неге тең?', opts: ['Тек L3 кэш көлеміне', 'GPU бейнежад көлеміне', 'Физикалық ОЗУ мен ауыстыру файлының қосындысына (RAM + Pagefile)', 'Флешкадағы бос орынға'], expl: 'Commit Limit = RAM + pagefile.sys.' } },
+      { correct: 0, ru: { q: '6. На какой накопитель лучше всего размещать файл подкачки pagefile.sys, если в ПК есть и NVMe SSD, и старый HDD?', opts: ['На быстрый NVMe SSD (C:)', 'На медленный HDD 5400 RPM', 'На внешнюю USB-флешку', 'На оптический диск DVD'], expl: 'Задержка NVMe SSD в сотни раз ниже HDD, поэтому подкачка на SSD работает почти незаметно.' }, kz: { q: '6. ДК-де NVMe SSD және ескі HDD қатар тұрса, pagefile.sys файлын қайсысына орналастырған дұрыс?', opts: ['Жылдам NVMe SSD (C:) дискісіне', 'Баяу HDD 5400 RPM дискісіне', 'Сыртқы USB-флешкаға', 'DVD оптикалық дискісіне'], expl: 'NVMe SSD кідірісі HDD-дан жүздеген есе төмен.' } },
+      { correct: 3, ru: { q: '7. Почему не рекомендуется полностью отключать файл подкачки даже на компьютере с 16 ГБ ОЗУ?', opts: ['Не будет работать клавиатура', 'Отключится интернет', 'Уменьшится частота процессора', 'Некоторые приложения требуют коммит, а Windows не сможет записать дамп памяти при BSOD'], expl: 'Минимальный pagefile (например, 4 ГБ) нужен для стабильности коммита и записи дампов ошибок.' }, kz: { q: '7. 16 ГБ ОЗУ бар компьютерде де ауыстыру файлын толық өшіруге неге болмайды?', opts: ['Пернетақта істемей қалады', 'Интернет өшеді', 'Процессор жиілігі төмендейді', 'Кейбір бағдарламалар коммит талап етеді және BSOD кезінде жад дампы жазылмайды'], expl: 'Кемінде 4 ГБ pagefile коммит тұрақтылығы мен BSOD дамптары үшін қажет.' } },
+      { correct: 1, ru: { q: '8. Как называется аналог файла подкачки Windows в операционной системе Linux?', opts: ['Registry', 'Swap (раздел или swapfile)', 'DriverStore', 'Spooler'], expl: 'В Linux виртуальная подкачка реализуется через swap-раздел или swapfile (проверка: swapon --show).' }, kz: { q: '8. Linux операциялық жүйесінде Windows ауыстыру файлының баламасы қалай аталады?', opts: ['Registry', 'Swap (бөлім немесе swapfile)', 'DriverStore', 'Spooler'], expl: 'Linux-те swap бөлімі немесе swapfile қолданылады.' } },
+      { correct: 0, ru: { q: '9. Какая команда Linux показывает одновременно свободное/занятое ОЗУ и использование Swap в удобном формате?', opts: ['free -h', 'ping -c 4', 'mkdir swap', 'chmod 777'], expl: 'Команда free -h выводит таблицу Mem и Swap в гигабайтах/мегабайтах.' }, kz: { q: '9. Linux-те ОЗУ мен Swap көлемін ыңғайлы форматта қай команда көрсетеді?', opts: ['free -h', 'ping -c 4', 'mkdir swap', 'chmod 777'], expl: 'free -h командасы Mem және Swap кестесін ГБ/МБ түрінде шығарады.' } },
+      { correct: 2, ru: { q: '10. Какой PowerShell-запрос позволяет посмотреть текущий размер и пиковую загрузку pagefile.sys?', opts: ['Get-NetAdapter', 'Get-Service Spooler', 'Get-CimInstance Win32_PageFileUsage', 'Clear-RecycleBin'], expl: 'Класс WMI/CIM Win32_PageFileUsage хранит статистику использования файла подкачки.' }, kz: { q: '10. pagefile.sys өлшемі мен пиктік жүктемесін қай PowerShell командасы көрсетеді?', opts: ['Get-NetAdapter', 'Get-Service Spooler', 'Get-CimInstance Win32_PageFileUsage', 'Clear-RecycleBin'], expl: 'Win32_PageFileUsage класы ауыстыру файлының статистикасын көрсетеді.' } },
+      { correct: 3, ru: { q: '11. Чем SSD (NVMe) принципиально отличается от классического HDD по устройству?', opts: ['В SSD пластины крутятся быстрее', 'SSD работает только без электричества', 'В HDD используется флеш-память NAND', 'В SSD нет движущихся механических частей — данные хранятся в чипах NAND'], expl: 'Отсутствие механики даёт SSD мгновенное время доступа, бесшумность и устойчивость к ударам.' }, kz: { q: '11. SSD (NVMe) құрылысы жағынан классикалық HDD-дан несімен ерекшеленеді?', opts: ['SSD-де дискілер тезірек айналады', 'SSD электрсіз жұмыс істейді', 'HDD-да NAND жады қолданылады', 'SSD-де қозғалатын механикалық бөлшектер жоқ — деректер NAND чиптерінде сақталады'], expl: 'Механиканың болмауы SSD-ге лездік қолжетімділік пен соққыға төзімділік береді.' } },
+      { correct: 1, ru: { q: '12. Почему классическая дефрагментация вредна для SSD, и какая операция используется вместо неё?', opts: ['Дефрагментация ускоряет SSD в 10 раз', 'Она зря расходует ресурс перезаписи ячеек (TBW); вместо неё используется команда TRIM', 'На SSD нельзя хранить файлы больше 1 ГБ', 'Вместо дефрагментации используется форматирование'], expl: 'Контроллеру SSD не важна физическая последовательность блоков, а лишняя перезапись изнашивает NAND. Для очистки используется TRIM.' }, kz: { q: '12. Классикалық дефрагментация SSD үшін неге зиянды және оның орнына не қолданылады?', opts: ['Дефрагментация SSD-ді 10 есе жылдамдатады', 'Ол ұяшықтардың жазу ресурсын (TBW) босқа тоздырады; орнына TRIM қолданылады', 'SSD-де 1 ГБ-тан үлкен файл сақталмайды', 'Орнына пішімдеу қолданылады'], expl: 'SSD үшін TRIM командасы қолданылады, ал дефрагментация NAND ресурсын тоздырады.' } },
+      { correct: 0, ru: { q: '13. Какая оснастка Windows открывает графическое «Управление дисками»?', opts: ['diskmgmt.msc', 'services.msc', 'devmgmt.msc', 'secpol.msc'], expl: 'diskmgmt.msc запускает консоль Управления дисками Windows.' }, kz: { q: '13. Windows-та графикалық «Дискілерді басқару» терезесін қай команда ашады?', opts: ['diskmgmt.msc', 'services.msc', 'devmgmt.msc', 'secpol.msc'], expl: 'diskmgmt.msc «Дискілерді басқару» консолін іске қосады.' } },
+      { correct: 2, ru: { q: '14. Какой стиль таблицы разделов следует выбрать при инициализации нового диска объёмом 4 ТБ на современном ПК с UEFI?', opts: ['MBR (до 2 ТБ)', 'FAT16', 'GPT (GUID Partition Table)', 'ISO 9660'], expl: 'MBR ограничен объёмом 2 ТБ и 4 разделами; современный стандарт для UEFI и больших дисков — GPT.' }, kz: { q: '14. UEFI бар заманауи ДК-де 4 ТБ жаңа дискіні инициализациялағанда қай бөлу стилін таңдау керек?', opts: ['MBR (2 ТБ дейін)', 'FAT16', 'GPT (GUID Partition Table)', 'ISO 9660'], expl: 'MBR 2 ТБ-пен шектелген, сондықтан заманауи стандарт — GPT.' } },
+      { correct: 3, ru: { q: '15. При каком условии стандартная оснастка diskmgmt.msc позволяет выполнить «Расширить том» (Extend Volume)?', opts: ['Только если диск отформатирован в FAT32', 'Если свободное место находится на другом физическом диске', 'Если свободное место находится слева от раздела', 'Если незанятое пространство (Unallocated) примыкает непосредственно СПРАВА от расширяемого тома'], expl: 'В diskmgmt.msc кнопка «Расширить том» активна только при наличии Unallocated-области сразу справа.' }, kz: { q: '15. Стандартты diskmgmt.msc қай жағдайда «Томды кеңейту» (Extend Volume) амалын орындауға рұқсат береді?', opts: ['Тек FAT32 болса', 'Бос орын басқа физикалық дискіде болса', 'Бос орын бөлімнің сол жағында болса', 'Бөлінбеген кеңістік (Unallocated) дәл кеңейтілетін томның ОҢ ЖАҒЫНДА тұрса'], expl: 'diskmgmt.msc томды тек дәл оң жағындағы Unallocated есебінен кеңейтеді.' } },
+      { correct: 1, ru: { q: '16. Что делает операция «Сжать том» (Shrink Volume) в Управлении дисками?', opts: ['Архивирует файлы в ZIP', 'Уменьшает размер раздела за счёт свободного места, создавая область Unallocated справа', 'Удаляет операционную систему', 'Снижает скорость вращения шпинделя'], expl: 'Shrink Volume безопасно отрезает неиспользуемое место от существующего тома NTFS.' }, kz: { q: '16. Дискілерді басқарудағы «Томды сығу» (Shrink Volume) амалы не істейді?', opts: ['Файлдарды ZIP-ке сығады', 'Бос орын есебінен бөлім көлемін кішірейтіп, оң жақтан Unallocated аймағын жасайды', 'Операциялық жүйені өшіреді', 'Дискінің айналу жылдамдығын азайтады'], expl: 'Shrink Volume NTFS томының бос орнын қауіпсіз түрде бөліп алады.' } },
+      { correct: 3, ru: { q: '17. Какая команда в утилите diskpart полностью стирает таблицу разделов выбранного диска?', opts: ['list volume', 'assign', 'detail disk', 'clean'], expl: 'Команда clean удаляет всю разметку выбранного диска — перед ней обязательно сверяйтесь с list disk!' }, kz: { q: '17. diskpart утилитасында таңдалған дискінің бөлімдер кестесін қай команда толық өшіреді?', opts: ['list volume', 'assign', 'detail disk', 'clean'], expl: 'clean командасы таңдалған дискінің барлық белгіленуін өшіреді — алдымен list disk-ті тексеріңіз!' } },
+      { correct: 0, ru: { q: '18. Какая файловая система лучше всего подходит для съёмной флешки, чтобы записывать файлы > 4 ГБ и открывать её на Windows и macOS?', opts: ['exFAT', 'FAT32 (лимит файла 4 ГБ)', 'ext4', 'Swap'], expl: 'exFAT не имеет ограничения в 4 ГБ на один файл (в отличие от FAT32) и поддерживается Windows и macOS.' }, kz: { q: '18. 4 ГБ-тан үлкен файлдарды жазып, Windows пен macOS-та ашу үшін флешкаға қай файлдық жүйе қолайлы?', opts: ['exFAT', 'FAT32 (файл шегі 4 ГБ)', 'ext4', 'Swap'], expl: 'exFAT-та 4 ГБ шектеуі жоқ және ол Windows пен macOS-та еркін оқылады.' } },
+      { correct: 1, ru: { q: '19. Какая команда в diskpart автоматически назначает новую свободную букву созданному и отформатированному тому?', opts: ['shrink', 'assign', 'offline', 'exit'], expl: 'Команда assign присваивает выбранному тому следующую свободную букву (или заданную: assign letter=Z).' }, kz: { q: '19. diskpart ішінде жаңадан құрылған томға бос әріпті қай команда тағайындайды?', opts: ['shrink', 'assign', 'offline', 'exit'], expl: 'assign командасы томға бос әріп береді (немесе assign letter=Z).' } },
+      { correct: 2, ru: { q: '20. Какая консольная команда в Linux выводит наглядное дерево дисков, разделов и файловых систем?', opts: ['top', 'systemctl', 'lsblk -f', 'apt update'], expl: 'lsblk -f (List Block Devices) показывает все диски, разделы, ФС (ext4/ntfs/vfat) и точки монтирования.' }, kz: { q: '20. Linux-те дискілер, бөлімдер және файлдық жүйелер ағашын қай команда көрсетеді?', opts: ['top', 'systemctl', 'lsblk -f', 'apt update'], expl: 'lsblk -f барлық блоктық құрылғылар мен бөлімдерді ағаш түрінде шығарады.' } }
+    ];
+
+    let userAnswers = new Array(QUIZ_DATA.length).fill(null);
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      if (!container) return;
+      const letters = ['A', 'B', 'C', 'D'];
+
+      container.innerHTML = QUIZ_DATA.map((item, qIdx) => {
+        const d = item[currentLang];
+        return `
+          <div class="quiz-item">
+            <div class="quiz-q">${escapeHtml(d.q)}</div>
+            <div class="quiz-options">
+              ${d.opts.map((opt, oIdx) => {
+                let cls = '';
+                if (quizGraded) {
+                  if (oIdx === item.correct) cls = 'is-correct';
+                  else if (userAnswers[qIdx] === oIdx && oIdx !== item.correct) cls = 'is-wrong';
+                }
+                const checked = userAnswers[qIdx] === oIdx ? 'checked' : '';
+                return `
+                  <label class="quiz-opt ${cls}">
+                    <input type="radio" name="q_${qIdx}" value="${oIdx}" ${checked} onchange="selectQuizAnswer(${qIdx}, ${oIdx})">
+                    <span><strong>${letters[oIdx]}.</strong> ${escapeHtml(opt)}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+            <div class="quiz-expl ${quizGraded ? 'show' : ''}">${escapeHtml(d.expl)}</div>
+          </div>
+        `;
+      }).join('');
+
+      renderQuizBanner();
+    }
+
+    function selectQuizAnswer(qIdx, oIdx) {
+      userAnswers[qIdx] = oIdx;
+      if (quizGraded) { quizGraded = false; renderQuiz(); }
+    }
+
+    function gradeQuiz() {
+      let correct = 0;
+      QUIZ_DATA.forEach((item, idx) => { if (userAnswers[idx] === item.correct) correct++; });
+      quizGraded = true;
+      quizScore = { correct, total: QUIZ_DATA.length };
+      renderQuiz();
+      updateReportSummary();
+      document.getElementById('quiz-result-banner').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderQuizBanner() {
+      const b = document.getElementById('quiz-result-banner');
+      if (!b) return;
+      if (!quizGraded || !quizScore) { b.classList.remove('show'); return; }
+      const pct = Math.round((quizScore.correct / quizScore.total) * 100);
+      b.innerHTML = `<strong>🎯 ${currentLang === 'ru'
+        ? `Результат теста: ${quizScore.correct} / ${quizScore.total} (${pct}%). Балл автоматически перенесён во вкладку «5. Отчет и Сдача».`
+        : `Тест нәтижесі: ${quizScore.correct} / ${quizScore.total} (${pct}%). Ұпай «5. Есеп және Тапсыру» қойындысына автоматты түрде қойылды.`
+      }</strong>`;
+      b.classList.add('show');
+    }
+
+    function resetQuiz() {
+      userAnswers = new Array(QUIZ_DATA.length).fill(null);
+      quizGraded = false;
+      quizScore = null;
+      renderQuiz();
+      updateReportSummary();
+    }
+
+    /* ------------------------------------------------------------------------
+       7. LECTURE TABLES, CLI BLOCKS & CLIPBOARD
+       ------------------------------------------------------------------------ */
+    function renderLectureTables() {
+      const pfBody = document.getElementById('pagefile-tbody');
+      if (pfBody) {
+        pfBody.innerHTML = PAGEFILE_TABLE.map(r => `
+          <tr>
+            <td><strong>${escapeHtml(r.ram)}</strong></td>
+            <td><code>${escapeHtml(r.init)}</code></td>
+            <td><code>${escapeHtml(r.max)}</code></td>
+            <td>${escapeHtml(r[currentLang])}</td>
+          </tr>
+        `).join('');
+      }
+
+      const stBody = document.getElementById('storage-tbody');
+      if (stBody) {
+        stBody.innerHTML = STORAGE_TABLE.map(r => `
+          <tr>
+            <td><strong>${escapeHtml(currentLang === 'ru' ? r.paramRu : r.paramKz)}</strong></td>
+            <td>${escapeHtml(currentLang === 'ru' ? r.hddRu : r.hddKz)}</td>
+            <td>${escapeHtml(currentLang === 'ru' ? r.sataRu : r.sataKz)}</td>
+            <td><strong>${escapeHtml(currentLang === 'ru' ? r.nvmeRu : r.nvmeKz)}</strong></td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function renderCliBlocks() {
+      const renderList = (id, list) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = list.map((item) => `
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">${escapeHtml(item.cmd)}</div>
+              <div class="cmd-desc">${escapeHtml(item[currentLang])}</div>
+            </div>
+            <button type="button" class="btn-copy">📋 ${I18N[currentLang].copyBtn}</button>
+          </div>
+        `).join('');
+        el.querySelectorAll('.btn-copy').forEach((btn, idx) => {
+          btn.onclick = () => copyText(list[idx].cmd);
+        });
+      };
+      renderList('cli-list-15', CLI_15);
+      renderList('cli-list-16', CLI_16);
+    }
+
+    function copyText(str) {
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.fontSize = '16px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, str.length);
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast(I18N[currentLang].toastCopied);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).then(() => showToast(I18N[currentLang].toastCopied), fallback);
+      } else { fallback(); }
+    }
+
+    /* ------------------------------------------------------------------------
+       8. REPORT PERSISTENCE & EXPORT (TAB 5)
+       ------------------------------------------------------------------------ */
+    function updateReportSummary() {
+      const s1Cnt = [s1.missions.movedSsd, s1.missions.sizedSafe, s1.missions.stressPassed].filter(Boolean).length;
+      const s2Cnt = [s2.missions.gptInit, s2.missions.shrunkAndSecond, s2.missions.letterChanged, s2.missions.extendedBack].filter(Boolean).length;
+      const d = I18N[currentLang];
+
+      const el1 = document.getElementById('rep-sim1-val');
+      const el2 = document.getElementById('rep-sim2-val');
+      const elQ = document.getElementById('rep-quiz-val');
+
+      if (el1) el1.textContent = `${s1Cnt === 3 ? d.doneText : d.notDoneText} (${s1Cnt}/3)`;
+      if (el2) el2.textContent = `${s2Cnt === 4 ? d.doneText : d.notDoneText} (${s2Cnt}/4)`;
+      if (elQ) {
+        if (quizScore) {
+          const pct = Math.round((quizScore.correct / quizScore.total) * 100);
+          elQ.textContent = `${quizScore.correct} / ${quizScore.total} (${pct}%)`;
+        } else { elQ.textContent = '—'; }
+      }
+    }
+
+    function saveReportFields() {
+      const data = {
+        name: document.getElementById('stu-name').value,
+        group: document.getElementById('stu-group').value,
+        date: document.getElementById('stu-date').value,
+        ans15: document.getElementById('ans-p15').value,
+        ans16: document.getElementById('ans-p16').value
+      };
+      try { localStorage.setItem(KEY_REPORT, JSON.stringify(data)); } catch (e) {}
+    }
+
+    function loadReportFields() {
+      const today = new Date().toISOString().split('T')[0];
+      try {
+        const raw = localStorage.getItem(KEY_REPORT);
+        if (raw) {
+          const d = JSON.parse(raw);
+          document.getElementById('stu-name').value = d.name || '';
+          document.getElementById('stu-group').value = d.group || '';
+          document.getElementById('stu-date').value = d.date || today;
+          document.getElementById('ans-p15').value = d.ans15 || '';
+          document.getElementById('ans-p16').value = d.ans16 || '';
+          return;
+        }
+      } catch (e) {}
+      document.getElementById('stu-date').value = today;
+    }
+
+    function buildPlainReport() {
+      const name = document.getElementById('stu-name').value.trim() || '—';
+      const group = document.getElementById('stu-group').value.trim() || '—';
+      const date = document.getElementById('stu-date').value || '—';
+      const ans15 = document.getElementById('ans-p15').value.trim() || '—';
+      const ans16 = document.getElementById('ans-p16').value.trim() || '—';
+      const r1 = document.getElementById('rep-sim1-val').textContent;
+      const r2 = document.getElementById('rep-sim2-val').textContent;
+      const q = document.getElementById('rep-quiz-val').textContent;
+
+      if (currentLang === 'kz') {
+        return `ЖБҚ • 15–16 ЗЕРТХАНАЛЫҚ ЖҰМЫС ЕСЕБІ
+====================================
+Студент: ${name}
+Тобы: ${group}
+Күні: ${date}
+
+АВТОМАТТЫ НӘТИЖЕЛЕР:
+- 15-жұп практикасы (Pagefile және Коммит): ${r1}
+- 16-жұп практикасы (diskmgmt.msc): ${r2}
+- Қорытынды тест (20 сұрақ): ${q}
+
+15-ЖҰП (4 ГБ, 8 ГБ және 16 ГБ ОЗУ үшін ауыстыру файлын есептеу):
+${ans15}
+
+16-ЖҰП (Жаңа флешканы дайындауға арналған diskpart командалары):
+${ans16}`;
+      }
+
+      return `СПО • ОТЧЕТ ПО ЛАБОРАТОРНОЙ РАБОТЕ 15–16
+========================================
+Студент: ${name}
+Группа: ${group}
+Дата: ${date}
+
+АВТОМАТИЧЕСКИЕ РЕЗУЛЬТАТЫ:
+- Практика 15 (Pagefile и Коммит): ${r1}
+- Практика 16 (diskmgmt.msc): ${r2}
+- Итоговый тест (20 вопросов): ${q}
+
+ПАРА 15 (Расчёт файла подкачки для 4 ГБ, 8 ГБ и 16 ГБ ОЗУ):
+${ans15}
+
+ПАРА 16 (Последовательность команд diskpart для подготовки флешки):
+${ans16}`;
+    }
+
+    function copyReportText() { copyText(buildPlainReport()); }
+
+    function downloadReportHtml() {
+      const rawName = document.getElementById('stu-name').value.trim();
+      const name = escapeHtml(rawName || '—');
+      const group = escapeHtml(document.getElementById('stu-group').value.trim() || '—');
+      const date = escapeHtml(document.getElementById('stu-date').value || '—');
+      const ans15 = escapeHtml(document.getElementById('ans-p15').value.trim() || '—').replace(/\n/g, '<br>');
+      const ans16 = escapeHtml(document.getElementById('ans-p16').value.trim() || '—').replace(/\n/g, '<br>');
+      const r1 = escapeHtml(document.getElementById('rep-sim1-val').textContent);
+      const r2 = escapeHtml(document.getElementById('rep-sim2-val').textContent);
+      const q = escapeHtml(document.getElementById('rep-quiz-val').textContent);
+      const d = I18N[currentLang];
+      const ts = new Date().toLocaleString();
+
+      const surname = (rawName.split(/\s+/)[0] || 'student').toLowerCase().replace(/[^a-zа-яё0-9_-]/gi, '');
+      const html = `<!DOCTYPE html>
+<html lang="${currentLang === 'kz' ? 'kk' : 'ru'}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(d.repTitle)}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; max-width: 840px; margin: 24px auto; padding: 0 16px; line-height: 1.6; }
+  h1 { color: #0d9488; border-bottom: 2px solid #0d9488; padding-bottom: 8px; }
+  .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  h3 { margin: 0 0 8px 0; color: #0284c7; }
+  .foot { font-size: 0.82rem; color: #64748b; text-align: right; }
+</style>
+</head>
+<body>
+  <h1>${escapeHtml(d.repTitle)}</h1>
+  <div class="box">
+    <div><strong>${escapeHtml(d.lblName)}:</strong> ${name}</div>
+    <div><strong>${escapeHtml(d.lblGroup)}:</strong> ${group}</div>
+    <div><strong>${escapeHtml(d.lblDate)}:</strong> ${date}</div>
+  </div>
+  <div class="grid">
+    <div class="box" style="margin:0;"><strong>${escapeHtml(d.repSim1Lbl)}:</strong><br>${r1}</div>
+    <div class="box" style="margin:0;"><strong>${escapeHtml(d.repSim2Lbl)}:</strong><br>${r2}</div>
+    <div class="box" style="margin:0;"><strong>${escapeHtml(d.repQuizLbl)}:</strong><br>${q}</div>
+  </div>
+  <div class="box"><h3>${escapeHtml(d.lblAns15)}</h3><div>${ans15}</div></div>
+  <div class="box"><h3>${escapeHtml(d.lblAns16)}</h3><div>${ans16}</div></div>
+  <div class="foot">Generated: ${escapeHtml(ts)}</div>
+</body>
+</html>`;
+
+      triggerDownload(html, `report_spo_15_16_${surname || 'student'}.html`);
+      showToast(d.toastRepSaved);
+    }
+
+    /* ------------------------------------------------------------------------
+       9. CLEAN STANDALONE .HTML DOWNLOADER
+       ------------------------------------------------------------------------ */
+    function downloadPortalHtml() {
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll('script').forEach(s => {
+        if (s.id !== 'spo-main-script' && s.id !== 'spo-theme-init') s.remove();
+      });
+      clone.querySelectorAll('iframe').forEach(f => f.remove());
+      const toastEl = clone.querySelector('#toast');
+      if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
+      const cleanHtml = '<!DOCTYPE html>\n' + clone.outerHTML;
+      triggerDownload(cleanHtml, 'spo_lab_15_16.html');
+      showToast(I18N[currentLang].toastPortalSaved);
+    }
+
+    function triggerDownload(content, filename) {
+      const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* ------------------------------------------------------------------------
+       10. NAVIGATION, THEME, LANGUAGE, UTILITIES
+       ------------------------------------------------------------------------ */
+    function switchTab(num) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      const panel = document.getElementById(`tab-${num}`);
+      const btn = document.querySelector(`.tab-btn[data-tab="${num}"]`);
+      if (panel) panel.classList.add('active');
+      if (btn) btn.classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function applyTheme(theme) {
+      currentTheme = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      const btn = document.getElementById('btn-theme');
+      if (btn) btn.textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+      try { localStorage.setItem(KEY_THEME, currentTheme); } catch (e) {}
+    }
+
+    function toggleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+
+    function setLang(lang) {
+      currentLang = lang === 'kz' ? 'kz' : 'ru';
+      document.documentElement.lang = currentLang === 'kz' ? 'kk' : 'ru';
+      document.getElementById('btn-lang-ru').classList.toggle('active', currentLang === 'ru');
+      document.getElementById('btn-lang-kz').classList.toggle('active', currentLang === 'kz');
+      try { localStorage.setItem(KEY_LANG, currentLang); } catch (e) {}
+
+      const dict = I18N[currentLang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key] !== undefined) el.textContent = dict[key];
+      });
+
+      const svgMap = {
+        'svg-m-title': dict.svgMTitle, 'svg-m-ram': dict.svgMRam,
+        'svg-m-ssd': dict.svgMSsd, 'svg-m-hdd': dict.svgMHdd,
+        'svg-c-title': dict.svgCTitle, 'svg-c-sub': dict.svgCSub,
+        'svg-hdd-b': dict.svgHddB, 'svg-hdd-b1': dict.svgHddB1, 'svg-hdd-b2': dict.svgHddB2,
+        'svg-ssd-b': dict.svgSsdB, 'svg-ssd-b1': dict.svgSsdB1, 'svg-ssd-b2': dict.svgSsdB2
+      };
+      Object.keys(svgMap).forEach(id => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = svgMap[id];
+      });
+
+      renderLectureTables();
+      renderCliBlocks();
+      renderSim1();
+      renderSim2();
+      renderQuiz();
+      updateReportSummary();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ------------------------------------------------------------------------
+       11. INITIALIZATION
+       ------------------------------------------------------------------------ */
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTheme(currentTheme);
+      loadReportFields();
+      setLang(currentLang);
+    });
+  </script>
+</body>
+</html>
