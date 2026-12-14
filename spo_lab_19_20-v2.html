@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>СПО • Лабораторная 19–20: S.M.A.R.T., TRIM, chkdsk и Очистка диска</title>
+  <script id="spo-theme-init">
+    (function () {
+      try {
+        var t = localStorage.getItem('spo_portal_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & THEME VARIABLES (EMERALD-TEAL & CRISP BLUE)
+       ========================================================================== */
+    :root {
+      --bg-body: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-surface-alt: #f1f5f9;
+      --bg-code: #0f172a;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-code: #e2e8f0;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-soft: rgba(13, 148, 136, 0.12);
+      --secondary: #0284c7;
+      --secondary-soft: rgba(2, 132, 199, 0.12);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.14);
+      --purple: #7c3aed;
+      --purple-soft: rgba(124, 58, 237, 0.12);
+
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #0f172a;
+      --bg-code: #020617;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-code: #e2e8f0;
+      --border: #334155;
+      --border-soft: #273549;
+
+      --primary: #14b8a6;
+      --primary-hover: #2dd4bf;
+      --primary-soft: rgba(20, 184, 166, 0.18);
+      --secondary: #38bdf8;
+      --secondary-soft: rgba(56, 189, 248, 0.18);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.18);
+
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.18);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.18);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.18);
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-body);
+      color: var(--text-main);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    h1, h2, h3, h4 { margin: 0 0 0.65rem 0; line-height: 1.25; letter-spacing: -0.015em; }
+    p { margin: 0 0 0.85rem 0; }
+    ul, ol { margin: 0 0 1rem 0; padding-left: 1.35rem; }
+    li { margin-bottom: 0.35rem; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--primary-soft);
+      color: var(--primary);
+      padding: 0.12em 0.4em;
+      border-radius: 5px;
+      word-break: break-word;
+    }
+
+    /* ==========================================================================
+       3. HEADER & NAVIGATION (STICKY ON DESKTOP, NON-STICKY ON <= 768PX)
+       ========================================================================== */
+    .site-header {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--bg-surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-sm);
+    }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 12px 16px 0 16px; }
+    .header-row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .header-badges, .header-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn, .btn-link {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 44px; padding: 0 14px; border-radius: 10px;
+      font-family: inherit; font-size: 0.9rem; font-weight: 600;
+      text-decoration: none; cursor: pointer; border: 1px solid var(--border);
+      background: var(--bg-surface-alt); color: var(--text-main);
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      -webkit-tap-highlight-color: transparent; user-select: none;
+    }
+    .btn:active, .btn-link:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-sm { min-height: 42px; padding: 0 12px; font-size: 0.84rem; }
+
+    .btn-back { background: var(--secondary-soft); border-color: rgba(2, 132, 199, 0.35); color: var(--secondary); }
+    .btn-back:hover { background: var(--secondary); color: #ffffff; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); border-color: transparent; color: #ffffff; }
+    .btn-primary:hover { filter: brightness(1.07); }
+    .btn-outline-primary { background: var(--primary-soft); border-color: rgba(13, 148, 136, 0.35); color: var(--primary); }
+    .btn-outline-primary:hover { background: var(--primary); color: #ffffff; }
+    .btn-danger { background: var(--danger-soft); border-color: rgba(220, 38, 38, 0.35); color: var(--danger); }
+    .btn-danger:hover { background: var(--danger); color: #ffffff; }
+    .btn-warning { background: var(--warning-soft); border-color: rgba(217, 119, 6, 0.35); color: var(--warning); }
+    .btn-warning:hover { background: var(--warning); color: #ffffff; }
+
+    .course-pill {
+      display: inline-flex; align-items: center; min-height: 42px; padding: 0 12px;
+      border-radius: 10px; font-size: 0.84rem; font-weight: 700;
+      background: var(--emerald-soft); color: var(--primary); border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .lang-switch { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--bg-surface-alt); }
+    .lang-switch button { min-height: 42px; min-width: 44px; border: none; background: transparent; color: var(--text-muted); font-weight: 700; font-size: 0.86rem; cursor: pointer; padding: 0 12px; transition: background 0.18s, color 0.18s; }
+    .lang-switch button.active { background: var(--primary); color: #ffffff; }
+
+    .header-title-row { margin-bottom: 10px; }
+    .portal-title {
+      font-size: 1.28rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin-bottom: 2px;
+    }
+    .portal-subtitle { font-size: 0.88rem; color: var(--text-muted); margin: 0; }
+
+    .tabs-nav {
+      display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; padding-bottom: 2px; margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+    }
+    .tabs-nav::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 0 0 auto; min-height: 44px; padding: 0 16px; border: none; border-bottom: 3px solid transparent;
+      background: transparent; color: var(--text-muted); font-family: inherit; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+      border-radius: 10px 10px 0 0; transition: color 0.18s, background 0.18s, border-color 0.18s;
+    }
+    .tab-btn:hover { color: var(--text-main); background: var(--bg-surface-alt); }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: var(--primary-soft); }
+
+    @media (max-width: 768px) {
+      .site-header { position: static !important; }
+      .header-row-top { flex-direction: column; align-items: stretch; gap: 8px; }
+      .header-badges, .header-controls { justify-content: space-between; }
+      .portal-title { font-size: 1.1rem; }
+    }
+
+    /* ==========================================================================
+       4. GAMIFICATION HUD (XP, RANK, LIVES, BADGES)
+       ========================================================================== */
+    .game-hud {
+      background: linear-gradient(135deg, var(--primary-soft), var(--secondary-soft));
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .hud-left { display: flex; align-items: center; gap: 12px; flex: 1 1 240px; }
+    .hud-avatar {
+      width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff; font-size: 1.4rem; display: flex; align-items: center; justify-content: center;
+    }
+    .hud-rank { font-weight: 800; font-size: 0.98rem; color: var(--text-main); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hud-lives { font-size: 1rem; letter-spacing: 2px; background: var(--bg-surface); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+    .hud-xp-row { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+    .hud-xp-bar { width: 170px; max-width: 45vw; height: 9px; background: var(--bg-surface); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .hud-xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--emerald), var(--secondary)); transition: width 0.35s ease; }
+    .hud-xp-txt { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 800; color: var(--primary); }
+
+    .hud-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ach-badge {
+      padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-muted);
+      opacity: 0.55; transition: 0.25s;
+    }
+    .ach-badge.unlocked {
+      opacity: 1; background: var(--emerald-soft); border-color: var(--emerald); color: var(--emerald);
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.2);
+    }
+
+    /* ==========================================================================
+       5. LAYOUT, CARDS, CALLOUTS, TRUE/FALSE FACT QUIZ, TABLES
+       ========================================================================== */
+    .main-container { max-width: 1200px; margin: 0 auto; padding: 20px 16px 52px 16px; }
+    .tab-panel { display: none; animation: fadeIn 0.2s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow-sm);
+    }
+    .card-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-soft);
+    }
+
+    .section-tag {
+      display: inline-block; font-size: 0.76rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; padding: 4px 10px; border-radius: 999px;
+      background: var(--primary-soft); color: var(--primary); margin-bottom: 8px;
+    }
+    .section-tag.blue { background: var(--secondary-soft); color: var(--secondary); }
+
+    .callout {
+      border-left: 4px solid var(--primary); background: var(--primary-soft);
+      padding: 14px 16px; border-radius: 0 var(--radius-md) var(--radius-md) 0; margin: 14px 0;
+    }
+    .callout.blue { border-left-color: var(--secondary); background: var(--secondary-soft); }
+    .callout.warning { border-left-color: var(--warning); background: var(--warning-soft); }
+    .callout-title { font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+
+    /* Interesting Facts Cards */
+    .fact-card {
+      background: var(--bg-surface-alt); border: 1px solid var(--border);
+      border-top: 3px solid var(--purple); border-radius: var(--radius-md); padding: 14px;
+      margin-bottom: 4px;
+    }
+    .fact-card h4 { font-size: 0.92rem; color: var(--purple); margin-bottom: 6px; }
+    .fact-card p { font-size: 0.85rem; margin: 0; color: var(--text-muted); line-height: 1.5; }
+
+    /* Interactive True/False Fact Cards */
+    .tf-card {
+      background: var(--bg-surface-alt); border: 1px solid var(--border);
+      border-top: 3px solid var(--purple); border-radius: var(--radius-md);
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .tf-card.solved-ok { border-top-color: var(--emerald); background: var(--emerald-soft); }
+    .tf-card.solved-err { border-top-color: var(--warning); }
+    .tf-q { font-size: 0.88rem; font-weight: 700; color: var(--text-main); }
+    .tf-btns { display: flex; gap: 8px; }
+    .tf-btns button { flex: 1; min-height: 38px; padding: 0 8px; font-size: 0.82rem; }
+    .tf-res { font-size: 0.82rem; color: var(--text-muted); line-height: 1.45; }
+
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: var(--radius-md); margin: 12px 0; }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; font-size: 0.89rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+    th { background: var(--bg-surface-alt); font-weight: 700; color: var(--text-main); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 780px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .status-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .status-ok { background: var(--emerald-soft); color: var(--emerald); }
+    .status-err { background: var(--danger-soft); color: var(--danger); }
+    .status-warn { background: var(--warning-soft); color: var(--warning); }
+    .status-info { background: var(--secondary-soft); color: var(--secondary); }
+
+    /* ==========================================================================
+       6. CLI COMMANDS & SIMULATORS
+       ========================================================================== */
+    .cmd-list { display: flex; flex-direction: column; gap: 10px; }
+    .cmd-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      background: var(--bg-code); color: var(--text-code); padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid #334155;
+    }
+    .cmd-info { flex: 1 1 260px; min-width: 0; }
+    .cmd-code { font-family: var(--font-mono); font-size: 0.88rem; color: #5eead4; word-break: break-all; margin-bottom: 4px; }
+    .cmd-desc { font-size: 0.81rem; color: #94a3b8; }
+    .btn-copy {
+      min-height: 42px; padding: 0 14px; border-radius: 8px; border: 1px solid #475569;
+      background: #1e293b; color: #f8fafc; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-copy:hover { background: var(--primary); border-color: var(--primary); }
+
+    .sim-progress-bar {
+      display: flex; align-items: center; gap: 10px; background: var(--bg-surface-alt);
+      border: 1px solid var(--border); padding: 10px 14px; border-radius: var(--radius-md); margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .progress-track { flex: 1 1 150px; height: 10px; background: var(--border-soft); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--emerald), var(--secondary)); transition: width 0.3s ease; }
+
+    .mission-card { padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-surface-alt); font-size: 0.86rem; }
+    .mission-card.done { border-color: var(--emerald); background: var(--emerald-soft); }
+
+    .drive-card {
+      background: var(--bg-surface-alt); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .drive-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    /* Visual Treemap (WizTree style) */
+    .treemap-grid {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
+      background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md);
+      padding: 10px; margin-bottom: 14px;
+    }
+    @media (max-width: 700px) { .treemap-grid { grid-template-columns: repeat(2, 1fr); } }
+    .tm-tile {
+      padding: 12px 10px; border-radius: 10px; border: 2px solid transparent;
+      cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 82px; transition: transform 0.12s, filter 0.15s;
+    }
+    .tm-tile:hover { filter: brightness(1.08); transform: translateY(-2px); }
+    .tm-tile.cleaned { opacity: 0.4; text-decoration: line-through; cursor: default; }
+    .tm-safe { background: rgba(16, 185, 129, 0.20); border-color: var(--emerald); color: var(--text-main); }
+    .tm-dism { background: rgba(2, 132, 199, 0.20); border-color: var(--secondary); color: var(--text-main); }
+    .tm-danger { background: rgba(220, 38, 38, 0.16); border-color: var(--danger); color: var(--text-main); }
+
+    .console-log {
+      background: var(--bg-code); color: #cbd5e1; font-family: var(--font-mono); font-size: 0.81rem;
+      padding: 12px; border-radius: var(--radius-md); max-height: 165px; overflow-y: auto; margin-top: 14px; border: 1px solid #334155;
+    }
+    .log-line { margin-bottom: 4px; }
+    .log-ok { color: #34d399; }
+    .log-err { color: #f87171; }
+    .log-warn { color: #fbbf24; }
+    .log-info { color: #38bdf8; }
+
+    /* ==========================================================================
+       7. QUIZ (TAB 4 — 10 QUESTIONS)
+       ========================================================================== */
+    .quiz-item { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 14px; }
+    .quiz-q { font-weight: 700; margin-bottom: 10px; font-size: 0.96rem; }
+    .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+    .quiz-opt {
+      display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; min-height: 44px;
+      border-radius: 10px; border: 1px solid var(--border); background: var(--bg-surface-alt);
+      cursor: pointer; transition: border-color 0.15s, background 0.15s;
+    }
+    .quiz-opt:hover { border-color: var(--primary); }
+    .quiz-opt input[type="radio"] { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+    .quiz-opt.is-correct { border-color: var(--emerald); background: var(--emerald-soft); }
+    .quiz-opt.is-wrong { border-color: var(--danger); background: var(--danger-soft); }
+    .quiz-expl {
+      margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 0.86rem;
+      background: var(--bg-surface-alt); border-left: 3px solid var(--secondary); display: none;
+    }
+    .quiz-expl.show { display: block; }
+    .quiz-result-banner { padding: 16px; border-radius: var(--radius-md); background: var(--primary-soft); border: 1px solid var(--primary); margin-bottom: 16px; display: none; }
+    .quiz-result-banner.show { display: block; }
+
+    /* ==========================================================================
+       8. FORMS & REPORT (TAB 5) - STRICT 16PX FOR iPHONE SAFARI
+       ========================================================================== */
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem; }
+    .form-input, .form-textarea, .form-select {
+      width: 100%; font-family: var(--font-sans); font-size: 16px !important;
+      padding: 11px 14px; min-height: 44px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-surface-alt); color: var(--text-main);
+    }
+    .form-input:focus, .form-textarea:focus, .form-select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .form-textarea { min-height: 140px; resize: vertical; line-height: 1.5; }
+
+    .summary-card { background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; }
+    .stat-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .stat-value { font-size: 1.12rem; font-weight: 800; margin-top: 4px; }
+    .report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 999;
+      background: #0f172a; color: #f8fafc; padding: 12px 18px; border-radius: 12px;
+      font-size: 0.88rem; font-weight: 600; box-shadow: var(--shadow-md); border: 1px solid #334155;
+      opacity: 0; transform: translateY(12px); pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease; max-width: calc(100vw - 40px);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      .site-header, .tabs-nav, .report-actions, .toast, .no-print, .game-hud { display: none !important; }
+      .tab-panel { display: none !important; }
+      #tab-5 { display: block !important; }
+      .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+      .form-input, .form-textarea { border: 1px solid #94a3b8 !important; background: #ffffff !important; color: #000000 !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-row-top">
+        <div class="header-badges">
+          <a href="index.html" target="_self" class="btn-link btn-back" data-i18n="backLink">← Все лабы</a>
+          <span class="course-pill" data-i18n="courseBadge">СПО • Пары 19–20</span>
+        </div>
+
+        <div class="header-controls">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" id="btn-lang-ru" class="active" onclick="setLang('ru')">RU</button>
+            <button type="button" id="btn-lang-kz" onclick="setLang('kz')">KZ</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-theme" onclick="toggleTheme()" aria-label="Theme">☀️</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="downloadPortalHtml()" data-i18n="downloadHtmlBtn">⬇ Скачать .html</button>
+        </div>
+      </div>
+
+      <div class="header-title-row">
+        <h1 class="portal-title" data-i18n="portalTitle">Лабораторная работа 19–20: S.M.A.R.T., TRIM, chkdsk и Очистка диска</h1>
+        <p class="portal-subtitle" data-i18n="portalSubtitle">Системное программное обеспечение • Геймифицированный практикум (Жизни ❤️❤️❤️ + Викторина)</p>
+      </div>
+
+      <nav class="tabs-nav" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="1" onclick="switchTab(1)" data-i18n="tab1">1. Лекция + Верю/Не верю</button>
+        <button type="button" class="tab-btn" data-tab="2" onclick="switchTab(2)" data-i18n="tab2">2. Пара 19 (Игра)</button>
+        <button type="button" class="tab-btn" data-tab="3" onclick="switchTab(3)" data-i18n="tab3">3. Пара 20 (Игра)</button>
+        <button type="button" class="tab-btn" data-tab="4" onclick="switchTab(4)" data-i18n="tab4">4. Блиц-тест (10)</button>
+        <button type="button" class="tab-btn" data-tab="5" onclick="switchTab(5)" data-i18n="tab5">5. Отчет и Сдача</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- GAMIFICATION HUD WITH 3 LIVES -->
+    <div class="game-hud no-print">
+      <div class="hud-left">
+        <div class="hud-avatar" id="hud-avatar">🩺</div>
+        <div>
+          <div class="hud-rank">
+            <span id="hud-rank-name">Стажёр СПО</span>
+            <span class="hud-lives" id="hud-lives" title="Жизни в квестах">❤️❤️❤️</span>
+          </div>
+          <div class="hud-xp-row">
+            <div class="hud-xp-bar"><div class="hud-xp-fill" id="hud-xp-fill"></div></div>
+            <span class="hud-xp-txt" id="hud-xp-txt">0 / 1150 XP</span>
+          </div>
+        </div>
+      </div>
+      <div class="hud-badges">
+        <span class="ach-badge" id="ach-smart" data-i18n="achSmart">🩺 Доктор S.M.A.R.T.</span>
+        <span class="ach-badge" id="ach-clean" data-i18n="achClean">🧹 Мастер очистки</span>
+        <span class="ach-badge" id="ach-flawless" data-i18n="achFlawless">💎 Без единой ошибки</span>
+        <span class="ach-badge" id="ach-quiz" data-i18n="achQuiz">🎯 Снайпер теста</span>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         TAB 1: FULL LECTURE + TRUE/FALSE INTERACTIVE FACTS (+150 XP)
+         ====================================================================== -->
+    <section id="tab-1" class="tab-panel active">
+      <!-- Pair 19 -->
+      <article class="card">
+        <span class="section-tag" data-i18n="p19Tag">Пара 19 • 2 часа</span>
+        <h2 data-i18n="p19Title">Обслуживание накопителей: проверка целостности (chkdsk), TRIM и S.M.A.R.T.-диагностика</h2>
+        <p data-i18n="p19Intro">
+          Любой накопитель имеет ограниченный ресурс. Чтобы вовремя заметить деградацию диска до потери данных, операторы используют систему самодиагностики <strong>S.M.A.R.T.</strong> (например, через CrystalDiskInfo), команду <strong>TRIM</strong> для SSD и проверку целостности файловой системы <code>chkdsk</code>.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title" data-i18n="p19AnalogyTitle">🩺 Жизненная аналогия: «Кардиограмма износа двигателя (S.M.A.R.T.) и уборка склада»</div>
+          <p data-i18n="p19AnalogyText" style="margin-bottom:0;">
+            <strong>S.M.A.R.T.</strong> — это бортовой компьютер автомобиля, который заранее предупреждает о критическом износе двигателя (битые секторы <code>05</code>, <code>C5</code>, <code>C6</code> или выработка ресурса записи <strong>TBW</strong> у SSD). А обслуживание похоже на уборку склада: для <strong>HDD</strong> полезна <em>дефрагментация</em> (сложить разбросанные коробки по порядку, чтобы головка меньше бегала), а для <strong>SSD</strong> нужна команда <em>TRIM</em> (заранее очистить пустые ячейки NAND для мгновенной записи).
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thAttr">Атрибут S.M.A.R.T.</th>
+                <th>ID (HEX)</th>
+                <th data-i18n="thMeaning">Что означает</th>
+                <th data-i18n="thRisk">Реакция оператора</th>
+              </tr>
+            </thead>
+            <tbody id="smart-tbody"></tbody>
+          </table>
+        </div>
+
+        <h3 data-i18n="facts19Title">💡 Интересные факты (Пара 19)</h3>
+        <div class="grid-3" style="margin-bottom:16px;">
+          <div class="fact-card">
+            <h4 data-i18n="f19_1_t">Зазор меньше толщины волоса</h4>
+            <p data-i18n="f19_1_d">Магнитная головка HDD парит над вращающимся блином на высоте ~3–10 нанометров — это в 10 000 раз тоньше человеческого волоса. Даже лёгкий удар по работающему ноутбуку с HDD может поцарапать поверхность!</p>
+          </div>
+          <div class="fact-card">
+            <h4 data-i18n="f19_2_t">Почему SSD замедляется без TRIM</h4>
+            <p data-i18n="f19_2_d">Ячейку флеш-памяти NAND нельзя перезаписать поверх — её нужно сначала стереть. Без TRIM контроллер тратит время на стирание прямо в момент сохранения нового файла, из-за чего скорость падает в разы.</p>
+          </div>
+          <div class="fact-card">
+            <h4 data-i18n="f19_3_t">Запасные секторы внутри диска</h4>
+            <p data-i18n="f19_3_d">У каждого HDD и SSD с завода есть скрытая резервная область (Spare Area). Когда сектор выходит из строя, контроллер незаметно подменяет его запасным, а счётчик S.M.A.R.T. 05 увеличивается на +1.</p>
+          </div>
+        </div>
+
+        <h3 data-i18n="tf19Title">🎲 Интерактив «Верю / Не верю» (Пара 19 • +25 XP за каждый факт)</h3>
+        <div class="grid-3" id="tf-grid-19"></div>
+      </article>
+
+      <!-- Pair 20 -->
+      <article class="card">
+        <span class="section-tag blue" data-i18n="p20Tag">Пара 20 • 2 часа</span>
+        <h2 data-i18n="p20Title">Аудит дискового пространства, очистка системы и поиск теневых/временных файлов</h2>
+        <p data-i18n="p20Intro">
+          Когда на системном диске <code>C:</code> остаётся меньше 10% свободного места, Windows начинает тормозить, перестают ставиться обновления и падают базы данных. Быстро найти «пожирателей» места помогают визуальные анализаторы <strong>WizTree</strong> / <strong>WinDirStat</strong>, а безопасно очистить систему — <code>cleanmgr</code> и <code>DISM</code>.
+        </p>
+
+        <div class="callout blue">
+          <div class="callout-title" data-i18n="p20AnalogyTitle">🧹 Жизненная аналогия: «Генеральная уборка квартиры»</div>
+          <p data-i18n="p20AnalogyText" style="margin-bottom:0;">
+            В ОС, как на балконе квартиры, годами копятся гигабайты забытого кэша: временные файлы (<code>%TEMP%</code>), скачанные пакеты обновлений (<code>SoftwareDistribution\Download</code>) и старые копии компонентов (<code>WinSxS</code>). Главное правило уборки: <strong>не выбрасывать несущие стены!</strong> Папку <code>WinSxS</code> нельзя удалять вручную через Delete — её чистят строго командой <code>DISM /StartComponentCleanup</code>.
+          </p>
+        </div>
+
+        <h3 data-i18n="facts20Title">💡 Интересные факты (Пара 20)</h3>
+        <div class="grid-3" style="margin-bottom:16px;">
+          <div class="fact-card">
+            <h4 data-i18n="f20_1_t">Оптическая иллюзия папки WinSxS</h4>
+            <p data-i18n="f20_1_d">Проводник часто показывает, что WinSxS весит 12–15 ГБ, но на деле большая часть файлов там — это жёсткие ссылки (Hard Links) на файлы из System32. Реальный объём можно узнать только через DISM.</p>
+          </div>
+          <div class="fact-card">
+            <h4 data-i18n="f20_2_t">Скрытый гигант hiberfil.sys</h4>
+            <p data-i18n="f20_2_d">В корне диска C: часто лежит скрытый файл hiberfil.sys размером 40–75% от объёма ОЗУ (на ПК с 16 ГБ ОЗУ это до 12 ГБ!). На настольных ПК без спящего режима его можно убрать командой <code>powercfg -h off</code>.</p>
+          </div>
+          <div class="fact-card">
+            <h4 data-i18n="f20_3_t">Секрет скорости WizTree</h4>
+            <p data-i18n="f20_3_d">Обычный поиск Windows обходит миллионы папок по одной, а WizTree считывает единый системный файл $MFT (главную таблицу файлов NTFS) целиком — поэтому анализ диска на 1 ТБ занимает 2–3 секунды.</p>
+          </div>
+        </div>
+
+        <h3 data-i18n="tf20Title">🎲 Интерактив «Верю / Не верю» (Пара 20 • +25 XP за каждый факт)</h3>
+        <div class="grid-3" id="tf-grid-20"></div>
+      </article>
+    </section>
+
+    <!-- ======================================================================
+         TAB 2: PAIR 19 GAMIFIED LAB (3 MISSIONS + 3 LIVES)
+         ====================================================================== -->
+    <section id="tab-2" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag" data-i18n="sim1Tag">Игровой квест 1 • Пара 19 (+300 XP)</span>
+            <h2 data-i18n="sim1Title">Сервисный центр: S.M.A.R.T., TRIM и chkdsk (Осторожно: ошибки отнимают ❤️!)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetSim1()" data-i18n="btnReset">↻ Сбросить квест</button>
+        </div>
+
+        <div class="sim-progress-bar">
+          <strong data-i18n="sim1Prog">Выполнено заданий:</strong>
+          <span id="sim1-count" style="font-weight:800; color:var(--primary);">0 / 3</span>
+          <div class="progress-track"><div class="progress-fill" id="sim1-fill"></div></div>
+        </div>
+        <div class="grid-3" id="sim1-missions" style="margin-bottom:16px;"></div>
+
+        <div class="grid-3">
+          <!-- Mission 1: CrystalDiskInfo S.M.A.R.T. -->
+          <div class="drive-card">
+            <div class="drive-top">
+              <strong>🩺 HDD_Archive (D:)</strong>
+              <span class="status-badge status-err" id="p19-m1-badge">Тревога!</span>
+            </div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="p19m1Desc">
+              CrystalDiskInfo: <code>05 Reallocated = 48</code>, <code>C5 Pending = 12</code>. Что делать оператору?
+            </p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="p19SmartAction('backup')" data-i18n="btnSmartBackup">💾 Срочный бэкап и замена диска</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="p19SmartAction('defrag')" data-i18n="btnSmartDefrag">🌀 Запустить дефрагментацию (-1 ❤️)</button>
+            </div>
+          </div>
+
+          <!-- Mission 2: SSD Maintenance -->
+          <div class="drive-card">
+            <div class="drive-top">
+              <strong>⚡ NVMe_System (C:)</strong>
+              <span class="status-badge status-warn" id="p19-m2-badge">Замедление записи</span>
+            </div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="p19m2Desc">
+              Ресурс SSD: <code>TBW 120 / 600 ТБ (80% ОК)</code>, но скорость записи упала. Выберите правильную профилактику:
+            </p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="p19SsdAction('trim')" data-i18n="btnSsdTrim">✨ Выполнить TRIM (Optimize-Volume)</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="p19SsdAction('defrag')" data-i18n="btnSsdDefrag">🧱 Полная дефрагментация SSD (-1 ❤️)</button>
+            </div>
+          </div>
+
+          <!-- Mission 3: chkdsk -->
+          <div class="drive-card">
+            <div class="drive-top">
+              <strong>🔧 ФС NTFS (E:)</strong>
+              <span class="status-badge status-warn" id="p19-m3-badge">Ошибки метаданных</span>
+            </div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="p19m3Desc">
+              После отключения света на томе E: ошибки файловой системы. Выберите правильную команду проверки и исправления:
+            </p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="p19ChkAction('fix')">💻 chkdsk E: /f /r</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="p19ChkAction('format')" data-i18n="btnChkFmt">🗑 format E: /q (-1 ❤️)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="console-log" id="p19-console" aria-live="polite"></div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="cli19Title">⌨️ Реальные команды Windows и Linux для Пары 19</h3>
+        <div class="cmd-list" id="cli-list-19"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 3: PAIR 20 GAMIFIED LAB (WIZTREE TREEMAP + CLEANUP + 3 LIVES)
+         ====================================================================== -->
+    <section id="tab-3" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag blue" data-i18n="sim2Tag">Игровой квест 2 • Пара 20 (+300 XP)</span>
+            <h2 data-i18n="sim2Title">Генеральная уборка диска C: (Карта WizTree • Освободи ≥ 25 ГБ без поломки ОС!)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetSim2()" data-i18n="btnReset">↻ Сбросить квест</button>
+        </div>
+
+        <div class="sim-progress-bar">
+          <strong data-i18n="sim2Prog">Освобождено места:</strong>
+          <span id="sim2-freed" style="font-weight:800; color:var(--emerald);">0 / 25 ГБ</span>
+          <div class="progress-track"><div class="progress-fill" id="sim2-fill"></div></div>
+        </div>
+        <div class="grid-3" id="sim2-missions" style="margin-bottom:14px;"></div>
+
+        <!-- Visual WizTree Treemap -->
+        <div style="font-size:0.86rem; font-weight:700; margin-bottom:6px;" data-i18n="tmMapHint">🗺️ Нажмите на безопасные блоки карты диска (опасные системные папки отнимают ❤️!):</div>
+        <div class="treemap-grid" id="wiztree-grid"></div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="p20RunDism()" data-i18n="btnRunDism">🧹 Безопасная очистка WinSxS (DISM /StartComponentCleanup)</button>
+        </div>
+
+        <div class="console-log" id="p20-console" aria-live="polite"></div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="cli20Title">⌨️ Реальные команды очистки диска (cleanmgr / DISM / PowerShell) для Пары 20</h3>
+        <div class="cmd-list" id="cli-list-20"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 4: BLITZ QUIZ (EXACTLY 10 QUESTIONS, +400 XP)
+         ====================================================================== -->
+    <section id="tab-4" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag" data-i18n="quizTag">Блиц-контроль • 10 вопросов (+400 XP)</span>
+            <h2 data-i18n="quizTitle">Тест по парам 19 и 20 (S.M.A.R.T., TRIM, chkdsk и Очистка диска)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetQuiz()" data-i18n="quizResetBtn">↻ Сбросить</button>
+        </div>
+
+        <div id="quiz-result-banner" class="quiz-result-banner"></div>
+        <div id="quiz-container"></div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button type="button" class="btn btn-primary" onclick="gradeQuiz()" data-i18n="quizCheckBtn">✓ Проверить тест</button>
+          <button type="button" class="btn" onclick="resetQuiz()" data-i18n="quizResetBtn">↻ Сбросить</button>
+          <button type="button" class="btn btn-outline-primary" onclick="switchTab(5)" data-i18n="goToReportBtn">Перейти к отчету →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 5: REPORT & SUBMISSION
+         ====================================================================== -->
+    <section id="tab-5" class="tab-panel">
+      <div class="card">
+        <span class="section-tag" data-i18n="repTag">Индивидуальный отчет • Сдача работы</span>
+        <h2 data-i18n="repTitle">Отчет по лабораторной работе 19–20</h2>
+        <p data-i18n="repIntro">
+          Заполните данные студента и два практических задания. Опыт (XP), оставшиеся жизни, статусы квестов и балл за блиц-тест подставляются автоматически.
+        </p>
+
+        <div class="grid-3" style="margin-bottom:18px;">
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repSim1Lbl">Квест 19 (S.M.A.R.T. / TRIM / chkdsk)</div>
+            <div class="stat-value" id="rep-sim1-val" style="color:var(--primary);">0 / 3</div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repSim2Lbl">Квест 20 (WizTree и Очистка)</div>
+            <div class="stat-value" id="rep-sim2-val" style="color:var(--secondary);">0 / 3</div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label" data-i18n="repQuizLbl">Блиц-тест (10) &amp; XP / Жизни</div>
+            <div class="stat-value" id="rep-quiz-val" style="color:var(--emerald);">—</div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label class="form-label" for="stu-name" data-i18n="lblName">ФИО студента</label>
+            <input type="text" id="stu-name" class="form-input" oninput="saveReportFields()" placeholder="Иванов Иван Иванович">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="stu-group" data-i18n="lblGroup">Группа</label>
+            <input type="text" id="stu-group" class="form-input" oninput="saveReportFields()" placeholder="ИС-31">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="stu-date" data-i18n="lblDate">Дата выполнения</label>
+            <input type="date" id="stu-date" class="form-input" oninput="saveReportFields()">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ans-p19" data-i18n="lblAns19">Задание Пары 19: Расшифровка показателей S.M.A.R.T. своего накопителя и прогноз остаточного ресурса</label>
+          <textarea id="ans-p19" class="form-textarea" oninput="saveReportFields()" placeholder="Модель диска: ... Температура: ... Атрибуты 05/C5/C6: 0. TBW / Здоровье: 96%. Прогноз: ..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ans-p20" data-i18n="lblAns20">Задание Пары 20: Регламент ежемесячной профилактической очистки рабочих станций компьютерного класса</label>
+          <textarea id="ans-p20" class="form-textarea" oninput="saveReportFields()" placeholder="1. Аудит диска C: в WizTree...&#10;2. Очистка %TEMP% и SoftwareDistribution...&#10;3. DISM /StartComponentCleanup и cleanmgr..."></textarea>
+        </div>
+
+        <div class="report-actions">
+          <button type="button" class="btn btn-primary" onclick="copyReportText()" data-i18n="btnCopyRep">📋 Скопировать текст отчета</button>
+          <button type="button" class="btn btn-outline-primary" onclick="downloadReportHtml()" data-i18n="btnDlRep">⬇ Скачать отчет (.html)</button>
+          <button type="button" class="btn" onclick="window.print()" data-i18n="btnPrintRep">🖨 Печать / PDF</button>
+        </div>
+
+        <div class="callout warning no-print" style="margin-top:18px; margin-bottom:0;">
+          <div class="callout-title" data-i18n="iosTipTitle">📱 Памятка для iPhone (Safari): сохранение в PDF</div>
+          <p data-i18n="iosTipText" style="margin-bottom:0; font-size:0.9rem;">
+            Нажмите <strong>«Печать / PDF»</strong> (или <strong>Поделиться → Напечатать</strong>). Разведите двумя пальцами миниатюру страницы — она станет PDF. Затем <strong>Поделиться → Сохранить в Файлы</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script id="spo-main-script">
+    'use strict';
+
+    const KEY_LANG = 'spo_portal_lang';
+    const KEY_THEME = 'spo_portal_theme';
+    const KEY_REPORT = 'spo_lab19_20_report';
+
+    let currentLang = 'ru';
+    let currentTheme = 'dark';
+    try {
+      currentLang = localStorage.getItem(KEY_LANG) === 'kz' ? 'kz' : 'ru';
+      currentTheme = localStorage.getItem(KEY_THEME) === 'light' ? 'light' : 'dark';
+    } catch (e) {}
+
+    let lives = 3;
+    let quizScore = null;
+    let quizGraded = false;
+
+    const I18N = {
+      ru: {
+        backLink: '← Все лабы', courseBadge: 'СПО • Пары 19–20', downloadHtmlBtn: '⬇ Скачать .html',
+        portalTitle: 'Лабораторная работа 19–20: S.M.A.R.T., TRIM, chkdsk и Очистка диска',
+        portalSubtitle: 'Системное программное обеспечение • Геймифицированный практикум (Жизни ❤️❤️❤️ + Викторина)',
+        tab1: '1. Лекция + Верю/Не верю', tab2: '2. Пара 19 (Игра)', tab3: '3. Пара 20 (Игра)', tab4: '4. Блиц-тест (10)', tab5: '5. Отчет и Сдача',
+        achSmart: '🩺 Доктор S.M.A.R.T.', achClean: '🧹 Мастер очистки', achFlawless: '💎 Без единой ошибки', achQuiz: '🎯 Снайпер теста',
+
+        p19Tag: 'Пара 19 • 2 часа', p19Title: 'Обслуживание накопителей: проверка целостности (chkdsk), TRIM и S.M.A.R.T.-диагностика',
+        p19Intro: 'Любой накопитель имеет ограниченный ресурс. Чтобы вовремя заметить деградацию диска до потери данных, операторы используют систему самодиагностики S.M.A.R.T. (например, через CrystalDiskInfo), команду TRIM для SSD и проверку целостности файловой системы chkdsk.',
+        p19AnalogyTitle: '🩺 Жизненная аналогия: «Кардиограмма износа двигателя (S.M.A.R.T.) и уборка склада»',
+        p19AnalogyText: 'S.M.A.R.T. — это бортовой компьютер автомобиля, который заранее предупреждает о критическом износе двигателя (битые секторы 05, C5, C6 или выработка ресурса записи TBW у SSD). Для HDD полезна дефрагментация (сложить коробки по порядку), а для SSD нужна команда TRIM (заранее очистить пустые ячейки NAND).',
+        thAttr: 'Атрибут S.M.A.R.T.', thMeaning: 'Что означает', thRisk: 'Реакция оператора',
+        facts19Title: '💡 Интересные факты (Пара 19)',
+        f19_1_t: 'Зазор меньше толщины волоса', f19_1_d: 'Магнитная головка HDD парит над вращающимся блином на высоте ~3–10 нанометров — это в 10 000 раз тоньше человеческого волоса. Даже лёгкий удар по работающему ноутбуку с HDD может поцарапать поверхность!',
+        f19_2_t: 'Почему SSD замедляется без TRIM', f19_2_d: 'Ячейку флеш-памяти NAND нельзя перезаписать поверх — её нужно сначала стереть. Без TRIM контроллер тратит время на стирание прямо в момент сохранения нового файла, из-за чего скорость падает в разы.',
+        f19_3_t: 'Запасные секторы внутри диска', f19_3_d: 'У каждого HDD и SSD с завода есть скрытая резервная область (Spare Area). Когда сектор выходит из строя, контроллер незаметно подменяет его запасным, а счётчик S.M.A.R.T. 05 увеличивается на +1.',
+        facts20Title: '💡 Интересные факты (Пара 20)',
+        f20_1_t: 'Оптическая иллюзия папки WinSxS', f20_1_d: 'Проводник часто показывает, что WinSxS весит 12–15 ГБ, но на деле большая часть файлов там — это жёсткие ссылки (Hard Links) на файлы из System32. Реальный объём можно узнать только через DISM.',
+        f20_2_t: 'Скрытый гигант hiberfil.sys', f20_2_d: 'В корне диска C: часто лежит скрытый файл hiberfil.sys размером 40–75% от объёма ОЗУ (на ПК с 16 ГБ ОЗУ это до 12 ГБ!). На настольных ПК без спящего режима его можно убрать командой powercfg -h off.',
+        f20_3_t: 'Секрет скорости WizTree', f20_3_d: 'Обычный поиск Windows обходит миллионы папок по одной, а WizTree считывает единый системный файл $MFT (главную таблицу файлов NTFS) целиком — поэтому анализ диска на 1 ТБ занимает 2–3 секунды.',
+        tf19Title: '🎲 Интерактив «Верю / Не верю» (Пара 19 • +25 XP за каждый факт)',
+
+        p20Tag: 'Пара 20 • 2 часа', p20Title: 'Аудит дискового пространства, очистка системы и поиск теневых/временных файлов',
+        p20Intro: 'Когда на системном диске C: остаётся меньше 10% свободного места, Windows начинает тормозить, перестают ставиться обновления и падают базы данных. Быстро найти «пожирателей» места помогают визуальные анализаторы WizTree / WinDirStat, а безопасно очистить систему — cleanmgr и DISM.',
+        p20AnalogyTitle: '🧹 Жизненная аналогия: «Генеральная уборка квартиры»',
+        p20AnalogyText: 'В ОС, как на балконе квартиры, годами копятся гигабайты забытого кэша: временные файлы (%TEMP%), скачанные пакеты обновлений (SoftwareDistribution\\Download) и старые копии компонентов (WinSxS). Главное правило уборки: папку WinSxS нельзя удалять вручную — её чистят строго командой DISM /StartComponentCleanup.',
+        tf20Title: '🎲 Интерактив «Верю / Не верю» (Пара 20 • +25 XP за каждый факт)',
+
+        sim1Tag: 'Игровой квест 1 • Пара 19 (+300 XP)', sim1Title: 'Сервисный центр: S.M.A.R.T., TRIM и chkdsk (Осторожно: ошибки отнимают ❤️!)',
+        btnReset: '↻ Сбросить квест', sim1Prog: 'Выполнено заданий:',
+        p19m1Desc: 'CrystalDiskInfo: 05 Reallocated = 48, C5 Pending = 12. Что делать оператору?',
+        btnSmartBackup: '💾 Срочный бэкап и замена диска', btnSmartDefrag: '🌀 Запустить дефрагментацию (-1 ❤️)',
+        p19m2Desc: 'Ресурс SSD: TBW 120 / 600 ТБ (80% ОК), но скорость записи упала. Выберите правильную профилактику:',
+        btnSsdTrim: '✨ Выполнить TRIM (Optimize-Volume)', btnSsdDefrag: '🧱 Полная дефрагментация SSD (-1 ❤️)',
+        p19m3Desc: 'После отключения света на томе E: ошибки файловой системы. Выберите правильную команду:',
+        btnChkFmt: '🗑 format E: /q (-1 ❤️)', cli19Title: '⌨️ Реальные команды Windows и Linux для Пары 19',
+
+        sim2Tag: 'Игровой квест 2 • Пара 20 (+300 XP)', sim2Title: 'Генеральная уборка диска C: (Карта WizTree • Освободи ≥ 25 ГБ без поломки ОС!)',
+        sim2Prog: 'Освобождено места:', tmMapHint: '🗺️ Нажмите на безопасные блоки карты диска (опасные системные папки отнимают ❤️!):',
+        btnRunDism: '🧹 Безопасная очистка WinSxS (DISM /StartComponentCleanup)',
+        cli20Title: '⌨️ Реальные команды очистки диска (cleanmgr / DISM / PowerShell) для Пары 20',
+
+        quizTag: 'Блиц-контроль • 10 вопросов (+400 XP)', quizTitle: 'Тест по парам 19 и 20 (S.M.A.R.T., TRIM, chkdsk и Очистка диска)',
+        quizCheckBtn: '✓ Проверить тест', quizResetBtn: '↻ Сбросить', goToReportBtn: 'Перейти к отчету →',
+
+        repTag: 'Индивидуальный отчет • Сдача работы', repTitle: 'Отчет по лабораторной работе 19–20',
+        repIntro: 'Заполните данные студента и два практических задания. Опыт (XP), оставшиеся жизни, статусы квестов и балл за блиц-тест подставляются автоматически.',
+        repSim1Lbl: 'Квест 19 (S.M.A.R.T. / TRIM / chkdsk)', repSim2Lbl: 'Квест 20 (WizTree и Очистка)', repQuizLbl: 'Блиц-тест (10) & XP / Жизни',
+        lblName: 'ФИО студента', lblGroup: 'Группа', lblDate: 'Дата выполнения',
+        lblAns19: 'Задание Пары 19: Расшифровка показателей S.M.A.R.T. своего накопителя и прогноз остаточного ресурса',
+        lblAns20: 'Задание Пары 20: Регламент ежемесячной профилактической очистки рабочих станций компьютерного класса',
+        btnCopyRep: '📋 Скопировать текст отчета', btnDlRep: '⬇ Скачать отчет (.html)', btnPrintRep: '🖨 Печать / PDF',
+        iosTipTitle: '📱 Памятка для iPhone (Safari): сохранение в PDF',
+        iosTipText: 'Нажмите «Печать / PDF» (или Поделиться → Напечатать). Разведите двумя пальцами миниатюру страницы — она станет PDF.',
+        copyBtn: 'Копировать', toastCopied: 'Скопировано!', toastPortalSaved: 'Файл spo_lab_19_20.html скачан!', toastRepSaved: 'Отчет (.html) скачан!'
+      },
+      kz: {
+        backLink: '← Барлық лабтар', courseBadge: 'ЖБҚ • 19–20 жұптар', downloadHtmlBtn: '⬇ .html жүктеу',
+        portalTitle: 'Зертханалық жұмыс 19–20: S.M.A.R.T., TRIM, chkdsk және Дискіні тазарту',
+        portalSubtitle: 'Жүйелік бағдарламалық қамтамасыз ету • Геймификацияланған практикум (Өмірлер ❤️❤️❤️ + Викторина)',
+        tab1: '1. Дәріс + Сенемін/Сенбеймін', tab2: '2. 19-жұп (Ойын)', tab3: '3. 20-жұп (Ойын)', tab4: '4. Блиц-тест (10)', tab5: '5. Есеп және Тапсыру',
+        achSmart: '🩺 S.M.A.R.T. дәрігері', achClean: '🧹 Тазарту шебері', achFlawless: '💎 Қатесіз өтті', achQuiz: '🎯 Тест мергені',
+
+        p19Tag: '19-жұп • 2 сағат', p19Title: 'Жинақтағыштарға қызмет көрсету: chkdsk, TRIM және S.M.A.R.T.-диагностика',
+        p19Intro: 'Кез келген жинақтағыштың шектеулі ресурсы бар. Деректерді жоғалтпай тұрып дискінің тозуын байқау үшін S.M.A.R.T. (CrystalDiskInfo), SSD үшін TRIM және chkdsk қолданылады.',
+        p19AnalogyTitle: '🩺 Өмірлік аналогия: «Қозғалтқыш кардиограммасы (S.M.A.R.T.) және қойма тазалығы»',
+        p19AnalogyText: 'S.M.A.R.T. — 05, C5, C6 бұзылған секторлары мен SSD TBW ресурсын алдын ала хабарлайтын борттық компьютер. HDD үшін дефрагментация пайдалы, ал SSD үшін TRIM қажет.',
+        thAttr: 'S.M.A.R.T. атрибуты', thMeaning: 'Мағынасы', thRisk: 'Оператор әрекеті',
+        facts19Title: '💡 Қызықты деректер (19-жұп)',
+        f19_1_t: 'Шаштан да жұқа саңылау', f19_1_d: 'HDD магниттік бастиегі диск бетінен ~3–10 нанометр биіктікте қалықтайды — бұл адам шашынан 10 000 есе жұқа. Жұмыс істеп тұрған HDD ноутбугін сәл соғу бетін сызып жіберуі мүмкін!',
+        f19_2_t: 'TRIM-сіз SSD неге баяулайды', f19_2_d: 'NAND флеш-жад ұяшығының үстінен тікелей жазу мүмкін емес — алдымен өшіру керек. TRIM болмаса, контроллер жаңа файл сақтау кезінде өшіруге уақыт жоғалтады.',
+        f19_3_t: 'Диск ішіндегі қосалқы секторлар', f19_3_d: 'Әрбір HDD мен SSD-де зауыттан жасырын резервтік аймақ (Spare Area) бар. Сектор бұзылғанда контроллер оны қосалқысымен ауыстырады, ал S.M.A.R.T. 05 +1-ге өседі.',
+        facts20Title: '💡 Қызықты деректер (20-жұп)',
+        f20_1_t: 'WinSxS қалтасының оптикалық иллюзиясы', f20_1_d: 'Жетектегіш WinSxS 12–15 ГБ деп көрсетсе де, ондағы файлдардың көбі — System32-ге бағытталған қатты сілтемелер (Hard Links). Нақты көлемін тек DISM көрсетеді.',
+        f20_2_t: 'Жасырын алып hiberfil.sys', f20_2_d: 'C: дискісінде ОЗУ көлемінің 40–75%-ын алатын жасырын hiberfil.sys жатады (16 ГБ ОЗУ-да 12 ГБ дейін!). Ұйқы режимі қажет болмаса, оны powercfg -h off арқылы өшіруге болады.',
+        f20_3_t: 'WizTree жылдамдығының құпиясы', f20_3_d: 'Қарапайым іздеу миллиондаған қалтаны бір-бірлеп аралайды, ал WizTree $MFT кестесін тұтас оқиды — сондықтан 1 ТБ дискіні 2–3 секундта талдайды.',
+        tf19Title: '🎲 «Сенемін / Сенбеймін» интерактивы (19-жұп • әр дерекке +25 XP)',
+
+        p20Tag: '20-жұп • 2 сағат', p20Title: 'Диск кеңістігінің аудиті, жүйені тазарту және уақытша файлдарды іздеу',
+        p20Intro: 'Жүйелік C: дискісінде 10%-дан аз орын қалса, Windows тежеледі. Орынды жылдам табу үшін WizTree / WinDirStat, ал қауіпсіз тазарту үшін cleanmgr және DISM қолданылады.',
+        p20AnalogyTitle: '🧹 Өмірлік аналогия: «Пәтерді күрделі тазарту»',
+        p20AnalogyText: 'ОЖ-де жылдар бойы %TEMP%, SoftwareDistribution және WinSxS кэші жиналады. WinSxS қалтасын қолмен өшіруге болмайды — тек DISM /StartComponentCleanup арқылы тазартады.',
+        tf20Title: '🎲 «Сенемін / Сенбеймін» интерактивы (20-жұп • әр дерекке +25 XP)',
+
+        sim1Tag: 'Ойын квесті 1 • 19-жұп (+300 XP)', sim1Title: 'Сервис орталығы: S.M.A.R.T., TRIM және chkdsk (Қателер ❤️ алады!)',
+        btnReset: '↻ Қайта бастау', sim1Prog: 'Орындалған тапсырмалар:',
+        p19m1Desc: 'CrystalDiskInfo: 05 Reallocated = 48, C5 Pending = 12. Оператор не істеуі керек?',
+        btnSmartBackup: '💾 Жедел бэкап және дискіні ауыстыру', btnSmartDefrag: '🌀 Дефрагментация қосу (-1 ❤️)',
+        p19m2Desc: 'SSD ресурсы: TBW 120 / 600 ТБ (80% OK), бірақ жазу баяулады. Дұрыс профилактиканы таңдаңыз:',
+        btnSsdTrim: '✨ TRIM орындау (Optimize-Volume)', btnSsdDefrag: '🧱 SSD толық дефрагментациясы (-1 ❤️)',
+        p19m3Desc: 'Электр өшкеннен кейін E: томында ФЖ қателері шықты. Дұрыс команданы таңдаңыз:',
+        btnChkFmt: '🗑 format E: /q (-1 ❤️)', cli19Title: '⌨️ 19-жұпқа арналған нақты Windows және Linux командалары',
+
+        sim2Tag: 'Ойын квесті 2 • 20-жұп (+300 XP)', sim2Title: 'C: дискісін күрделі тазарту (WizTree картасы • ОЖ-ны бұзбай ≥ 25 ГБ босат!)',
+        sim2Prog: 'Босатылған орын:', tmMapHint: '🗺️ Қауіпсіз блоктарды басыңыз (қауіпті жүйелік қалталар ❤️ алады!):',
+        btnRunDism: '🧹 WinSxS қауіпсіз тазарту (DISM /StartComponentCleanup)',
+        cli20Title: '⌨️ 20-жұпқа арналған нақты тазарту командалары (cleanmgr / DISM / PowerShell)',
+
+        quizTag: 'Блиц-бақылау • 10 сұрақ (+400 XP)', quizTitle: '19 және 20-жұптар бойынша тест (S.M.A.R.T., TRIM, chkdsk және Тазарту)',
+        quizCheckBtn: '✓ Тестті тексеру', quizResetBtn: '↻ Қайта бастау', goToReportBtn: 'Есепке өту →',
+
+        repTag: 'Жеке есеп • Жұмысты тапсыру', repTitle: '19–20 зертханалық жұмыс бойынша есеп',
+        repIntro: 'Студент деректерін және практикалық тапсырмаларды толтырыңыз. XP, қалған өмірлер, квест күйі мен тест ұпайы автоматты түрде қойылады.',
+        repSim1Lbl: '19-квест (S.M.A.R.T. / TRIM / chkdsk)', repSim2Lbl: '20-квест (WizTree және Тазарту)', repQuizLbl: 'Блиц-тест (10) & XP / Өмірлер',
+        lblName: 'Студенттің аты-жөні', lblGroup: 'Тобы', lblDate: 'Орындау күні',
+        lblAns19: '19-жұп тапсырмасы: Өз жинақтағышының S.M.A.R.T. көрсеткіштерін талдау және ресурс болжамы',
+        lblAns20: '20-жұп тапсырмасы: Компьютерлік класс станцияларын ай сайынғы тазарту регламенті',
+        btnCopyRep: '📋 Есеп мәтінін көшіру', btnDlRep: '⬇ Есепті жүктеу (.html)', btnPrintRep: '🖨 Басып шығару / PDF',
+        iosTipTitle: '📱 iPhone (Safari) жаднамасы: PDF сақтау',
+        iosTipText: '«Басып шығару / PDF» басыңыз. Миниатюраны екі саусақпен созыңыз — ол PDF болады.',
+        copyBtn: 'Көшіру', toastCopied: 'Көшірілді!', toastPortalSaved: 'spo_lab_19_20.html жүктелді!', toastRepSaved: 'Есеп (.html) жүктелді!'
+      }
+    };
+
+    const SMART_TABLE = [
+      { attr: 'Reallocated Sectors Count', id: '05', ru: 'Переназначенные битые секторы (заменены резервными)', kz: 'Резервтікке ауыстырылған бұзылған секторлар', riskRu: 'Если > 0 и растёт — срочный бэкап и замена!', riskKz: '> 0 болып өссе — жедел бэкап және ауыстыру!' },
+      { attr: 'Current Pending Sector Count', id: 'C5', ru: 'Нестабильные секторы, ожидающие переназначения', kz: 'Қайта тағайындауды күтіп тұрған тұрақсыз секторлар', riskRu: 'Высокий риск потери файлов при чтении', riskKz: 'Оқу кезінде файл жоғалту қаупі жоғары' },
+      { attr: 'Uncorrectable Sector Count', id: 'C6', ru: 'Неисправимые ошибки чтения/записи сектора', kz: 'Түзетілмейтін оқу/жазу қателері', riskRu: 'Критично! Диск физически умирает', riskKz: 'Сыни! Диск физикалық тозуда' },
+      { attr: 'TBW / Percentage Used (SSD)', id: 'F1 / NVMe', ru: 'Суммарный объём записанных терабайт на ячейки NAND', kz: 'NAND ұяшықтарына жазылған жалпы терабайт көлемі', riskRu: 'Оценка остаточного ресурса SSD (в %)', riskKz: 'SSD қалдық ресурсын бағалау (%)' }
+    ];
+
+    /* ------------------------------------------------------------------------
+       TRUE / FALSE INTERACTIVE FACT CARDS (6 CARDS x 25 XP = +150 XP)
+       ------------------------------------------------------------------------ */
+    const TF_FACTS = [
+      { id: 'f1', group: 19, ans: false, ru: 'Регулярная дефрагментация продлевает жизнь SSD-накопителю.', kz: 'Тұрақты дефрагментация SSD қызмет мерзімін ұзартады.', exRu: 'МИФ! Дефрагментация зря тратит ресурс перезаписи (TBW). Для SSD нужен только TRIM.', exKz: 'ЖАЛҒАН! Дефрагментация TBW ресурсын тоздырады. SSD-ге тек TRIM керек.' },
+      { id: 'f2', group: 19, ans: true, ru: 'Если у HDD в S.M.A.R.T. растут атрибуты 05 и C5, нужно срочно делать бэкап.', kz: 'HDD S.M.A.R.T.-та 05 және C5 өссе, жедел бэкап жасау керек.', exRu: 'ПРАВДА! Рост переназначенных и нестабильных секторов — главный предвестник скорой гибели диска.', exKz: 'ШЫНДЫҚ! Бұл дискінің жақын арада істен шығатынының басты белгісі.' },
+      { id: 'f3', group: 19, ans: true, ru: 'Команда chkdsk C: /f /r исправляет ошибки ФС и ищет физически сбойные секторы.', kz: 'chkdsk C: /f /r командасы ФЖ қателерін түзетіп, бұзылған секторларды іздейді.', exRu: 'ПРАВДА! Ключ /f чинит логические ошибки, а /r находит сбойные секторы и восстанавливает данные.', exKz: 'ШЫНДЫҚ! /f логикалық қателерді, /r бұзылған секторларды тексереді.' },
+      { id: 'f4', group: 20, ans: false, ru: 'Папку C:\\Windows\\WinSxS можно смело удалить вручную через Shift+Delete.', kz: 'C:\\Windows\\WinSxS қалтасын Shift+Delete арқылы қолмен өшіруге болады.', exRu: 'МИФ! Ручное удаление WinSxS сломает Windows и обновления. Чистить нужно только через DISM.', exKz: 'ЖАЛҒАН! WinSxS-ті қолмен өшіру Windows-ты бұзады. Тек DISM арқылы тазартады.' },
+      { id: 'f5', group: 20, ans: true, ru: 'WizTree сканирует диск NTFS за пару секунд, потому что читает таблицу MFT напрямую.', kz: 'WizTree MFT кестесін тікелей оқитындықтан NTFS дискісін бірнеше секундта сканерлейді.', exRu: 'ПРАВДА! В отличие от обычного обхода папок, чтение Master File Table работает в десятки раз быстрее.', exKz: 'ШЫНДЫҚ! Master File Table оқу әдеттегі сканерлеуден ондаған есе жылдам.' },
+      { id: 'f6', group: 20, ans: true, ru: 'В папке SoftwareDistribution\\Download хранятся временные кэшированные файлы Windows Update.', kz: 'SoftwareDistribution\\Download қалтасында Windows Update уақытша кэші сақталады.', exRu: 'ПРАВДА! После остановки службы wuauserv эту папку безопасно очищать — часто освобождается 3–10 ГБ.', exKz: 'ШЫНДЫҚ! wuauserv қызметін тоқтатып, бұл қалтаны қауіпсіз тазартуға болады.' }
+    ];
+    let tfState = {}; // id -> 'ok' | 'err'
+
+    function renderTfCards() {
+      const build = (grp, containerId) => {
+        const el = document.getElementById(containerId);
+        el.innerHTML = TF_FACTS.filter(f => f.group === grp).map(f => {
+          const st = tfState[f.id];
+          const cls = st === 'ok' ? 'solved-ok' : (st === 'err' ? 'solved-err' : '');
+          const txt = currentLang === 'ru' ? f.ru : f.kz;
+          const ex = currentLang === 'ru' ? f.exRu : f.exKz;
+          return `
+            <div class="tf-card ${cls}">
+              <div class="tf-q">💡 ${escapeHtml(txt)}</div>
+              ${st ? `<div class="tf-res"><strong>${st === 'ok' ? '✅ +25 XP! ' : '❌ '}</strong>${escapeHtml(ex)}</div>`
+                   : `<div class="tf-btns">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="answerTf('${f.id}', true)">👍 ${currentLang === 'ru' ? 'Верю' : 'Сенемін'}</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="answerTf('${f.id}', false)">👎 ${currentLang === 'ru' ? 'Не верю' : 'Сенбеймін'}</button>
+                      </div>`}
+            </div>
+          `;
+        }).join('');
+      };
+      build(19, 'tf-grid-19');
+      build(20, 'tf-grid-20');
+    }
+
+    function answerTf(id, choice) {
+      if (tfState[id]) return;
+      const f = TF_FACTS.find(x => x.id === id);
+      tfState[id] = (choice === f.ans) ? 'ok' : 'err';
+      if (tfState[id] === 'ok') showToast('✅ +25 XP!');
+      renderTfCards();
+      updateHudAndReport();
+    }
+
+    /* ------------------------------------------------------------------------
+       CLI COMMANDS
+       ------------------------------------------------------------------------ */
+    const CLI_19 = [
+      { cmd: 'chkdsk E: /f /r', ru: 'Windows: проверить том E:, исправить ошибки ФС (/f) и проверить секторы (/r)', kz: 'Windows: E: томын тексеру, ФЖ қателерін (/f) және секторларды (/r) түзету' },
+      { cmd: 'Optimize-Volume -DriveLetter C -ReTrim -Verbose', ru: 'PowerShell: принудительно выполнить команду TRIM на системном SSD', kz: 'PowerShell: жүйелік SSD-де TRIM командасын орындау' },
+      { cmd: 'Get-PhysicalDisk | Get-StorageReliabilityCounter | Select-Object Temperature, Wear, ReadErrorsUncorrected', ru: 'PowerShell: быстро получить температуру, износ (Wear) и ошибки диска', kz: 'PowerShell: диск температурасын, тозуын (Wear) және қателерін көру' },
+      { cmd: 'sudo smartctl -a /dev/nvme0n1', ru: 'Linux: полная S.M.A.R.T.-диагностика NVMe/SATA диска через smartmontools', kz: 'Linux: smartmontools арқылы толық S.M.A.R.T. диагностикасы' }
+    ];
+
+    const CLI_20 = [
+      { cmd: 'cleanmgr /sageset:1 && cleanmgr /sagerun:1', ru: 'Windows: расширенная штатная Очистка диска (кэш обновлений, старые Windows)', kz: 'Windows: кеңейтілген Дискіні тазарту (жаңарту кэші, ескі Windows)' },
+      { cmd: 'Dism.exe /online /Cleanup-Image /StartComponentCleanup', ru: 'Windows: безопасная очистка устаревших компонентов папки WinSxS', kz: 'Windows: WinSxS қалтасының ескірген компоненттерін қауіпсіз тазарту' },
+      { cmd: 'Remove-Item -Path "$env:TEMP\\*" -Recurse -Force -ErrorAction SilentlyContinue', ru: 'PowerShell: безопасная очистка пользовательской папки временных файлов %TEMP%', kz: 'PowerShell: %TEMP% уақытша файлдар қалтасын қауіпсіз тазарту' },
+      { cmd: 'net stop wuauserv && del /q /f /s C:\\Windows\\SoftwareDistribution\\Download\\* && net start wuauserv', ru: 'CMD: остановить Windows Update, очистить кэш загрузок и запустить службу обратно', kz: 'CMD: Windows Update тоқтатып, жүктеу кэшін тазартып қайта қосу' }
+    ];
+
+    /* ------------------------------------------------------------------------
+       GAME 1 (PAIR 19): 3 MISSIONS + LIVES
+       ------------------------------------------------------------------------ */
+    let g1 = { m1: false, m2: false, m3: false, logs: [] };
+
+    function loseLife(reasonRu, reasonKz) {
+      if (lives > 0) lives--;
+      showToast((currentLang === 'ru' ? '💔 -1 жизнь! ' : '💔 -1 өмір! ') + (currentLang === 'ru' ? reasonRu : reasonKz));
+      if (lives === 0) {
+        showToast(currentLang === 'ru' ? '⚠️ Жизни закончились! Нажмите «Сбросить квест» или продолжайте осторожно.' : '⚠️ Өмірлер бітті! Абай болыңыз.');
+      }
+      updateHudAndReport();
+    }
+
+    function log19(ru, kz, type = 'info') {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      g1.logs.unshift({ ts, ru, kz, type });
+      renderSim1();
+    }
+
+    function p19SmartAction(act) {
+      if (act === 'backup') {
+        g1.m1 = true;
+        log19('✅ +100 XP! Верно: при росте 05/C5 диск на грани отказа — срочный бэкап и замена!', '✅ +100 XP! Дұрыс: 05/C5 өскенде жедел бэкап және ауыстыру қажет!', 'ok');
+        showToast('✅ +100 XP! Данные спасены!');
+      } else {
+        loseLife('Дефрагментация добьёт умирающий HDD!', 'Дефрагментация бұзылған HDD-ны біржола істен шығарады!');
+        log19('💔 ОШИБКА (-1 ❤️): Дефрагментация создаст колоссальную нагрузку на битые секторы и окончательно убьёт диск!', '💔 ҚАТЕ (-1 ❤️): Дефрагментация бұзылған дискіні толық істен шығарады!', 'err');
+      }
+    }
+
+    function p19SsdAction(act) {
+      if (act === 'trim') {
+        g1.m2 = true;
+        log19('✅ +100 XP! Команда Optimize-Volume -ReTrim очистила свободные блоки NAND, скорость записи восстановлена!', '✅ +100 XP! TRIM орындалды, SSD жазу жылдамдығы қалпына келді!', 'ok');
+        showToast('✅ +100 XP! TRIM выполнен!');
+      } else {
+        loseLife('Полная дефрагментация вредна для SSD!', 'Толық дефрагментация SSD үшін зиянды!');
+        log19('💔 ОШИБКА (-1 ❤️): Дефрагментация бессмысленно тратит ресурс ячеек TBW! Для SSD используйте TRIM.', '💔 ҚАТЕ (-1 ❤️): Дефрагментация TBW ресурсын тоздырады! TRIM қолданыңыз.', 'err');
+      }
+    }
+
+    function p19ChkAction(act) {
+      if (act === 'fix') {
+        g1.m3 = true;
+        log19('✅ +100 XP! chkdsk E: /f /r исправил ошибки метаданных NTFS без потери файлов!', '✅ +100 XP! chkdsk E: /f /r NTFS қателерін дерек жоғалтпай түзетті!', 'ok');
+        showToast('✅ +100 XP! Том E: восстановлен!');
+      } else {
+        loseLife('Форматирование сотрёт все файлы тома E:!', 'Пішімдеу E: томындағы барлық файлды өшіреді!');
+        log19('💔 ОШИБКА (-1 ❤️): format E: /q уничтожит данные! Используйте chkdsk E: /f /r.', '💔 ҚАТЕ (-1 ❤️): format E: /q деректерді жояды! chkdsk E: /f /r қолданыңыз.', 'err');
+      }
+    }
+
+    function renderSim1() {
+      const mWrap = document.getElementById('sim1-missions');
+      const list = currentLang === 'ru'
+        ? [
+            { ok: g1.m1, t: '1. Правильно отреагировать на критические атрибуты S.M.A.R.T. (05=48, C5=12).' },
+            { ok: g1.m2, t: '2. Выбрать безопасную профилактику для замедлившегося NVMe SSD (TRIM).' },
+            { ok: g1.m3, t: '3. Починить ошибки файловой системы на томе E: через chkdsk без потери данных.' }
+          ]
+        : [
+            { ok: g1.m1, t: '1. Сыни S.M.A.R.T. (05=48, C5=12) көрсеткіштеріне дұрыс әрекет ету.' },
+            { ok: g1.m2, t: '2. Баяулаған NVMe SSD үшін қауіпсіз профилактиканы (TRIM) таңдау.' },
+            { ok: g1.m3, t: '3. E: томындағы ФЖ қателерін chkdsk арқылы дерек жоғалтпай жөндеу.' }
+          ];
+      mWrap.innerHTML = list.map(m => `<div class="mission-card ${m.ok ? 'done' : ''}"><strong>${m.ok ? '✅ ' : '⬜ '}</strong>${m.t}</div>`).join('');
+
+      const cnt = [g1.m1, g1.m2, g1.m3].filter(Boolean).length;
+      document.getElementById('sim1-count').textContent = `${cnt} / 3`;
+      document.getElementById('sim1-fill').style.width = `${(cnt / 3) * 100}%`;
+
+      document.getElementById('p19-m1-badge').textContent = g1.m1 ? 'Бэкап ОК ✓' : 'Тревога!';
+      document.getElementById('p19-m1-badge').className = g1.m1 ? 'status-badge status-ok' : 'status-badge status-err';
+      document.getElementById('p19-m2-badge').textContent = g1.m2 ? 'TRIM ОК ✓' : 'Замедление записи';
+      document.getElementById('p19-m2-badge').className = g1.m2 ? 'status-badge status-ok' : 'status-badge status-warn';
+      document.getElementById('p19-m3-badge').textContent = g1.m3 ? 'Исправлено ✓' : 'Ошибки метаданных';
+      document.getElementById('p19-m3-badge').className = g1.m3 ? 'status-badge status-ok' : 'status-badge status-warn';
+
+      const con = document.getElementById('p19-console');
+      con.innerHTML = g1.logs.length
+        ? g1.logs.map(l => `<div class="log-line log-${l.type}">[${l.ts}] ${currentLang === 'ru' ? l.ru : l.kz}</div>`).join('')
+        : `<div class="log-line log-info">[smart-lab] ${currentLang === 'ru' ? 'У вас 3 жизни ❤️❤️❤️. Выбирайте правильные действия без ошибок!' : 'Сізде 3 өмір бар ❤️❤️❤️. Қатесіз дұрыс әрекеттерді таңдаңыз!'}</div>`;
+      updateHudAndReport();
+    }
+
+    function resetSim1() {
+      g1 = { m1: false, m2: false, m3: false, logs: [] };
+      lives = 3;
+      renderSim1();
+    }
+
+    /* ------------------------------------------------------------------------
+       GAME 2 (PAIR 20): WIZTREE TREEMAP + DISM CLEANUP
+       ------------------------------------------------------------------------ */
+    const TILES_INIT = [
+      { id: 'temp', name: '%TEMP%', gb: 8, span: 2, kind: 'safe', cleaned: false },
+      { id: 'wu', name: 'SoftwareDistribution\\Download', gb: 11, span: 2, kind: 'safe', cleaned: false },
+      { id: 'winsxs', name: 'C:\\Windows\\WinSxS', gb: 14, span: 2, kind: 'dism', cleaned: false },
+      { id: 'sys32', name: 'C:\\Windows\\System32', gb: 18, span: 3, kind: 'danger', cleaned: false },
+      { id: 'recycle', name: 'Корзина ($Recycle.Bin)', gb: 6, span: 2, kind: 'safe', cleaned: false },
+      { id: 'pagefile', name: 'pagefile.sys', gb: 8, span: 1, kind: 'danger', cleaned: false }
+    ];
+
+    let g2 = { tiles: JSON.parse(JSON.stringify(TILES_INIT)), dismDone: false, logs: [] };
+
+    function log20(ru, kz, type = 'info') {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      g2.logs.unshift({ ts, ru, kz, type });
+      renderSim2();
+    }
+
+    function clickTile(id) {
+      const t = g2.tiles.find(x => x.id === id);
+      if (!t || t.cleaned) return;
+      if (t.kind === 'safe') {
+        t.cleaned = true;
+        log20(`✅ Безопасно очищено ${t.name} (+${t.gb} ГБ свободно)!`, `✅ ${t.name} қауіпсіз тазартылды (+${t.gb} ГБ босады)!`, 'ok');
+        showToast(`🧹 +${t.gb} ГБ свободно!`);
+      } else if (t.kind === 'dism') {
+        loseLife('WinSxS нельзя удалять вручную! Используйте кнопку DISM ниже.', 'WinSxS-ті қолмен өшіруге болмайды! Төмендегі DISM батырмасын басыңыз.');
+        log20('💔 ОШИБКА (-1 ❤️): Ручное удаление WinSxS сломает Windows! Нажмите кнопку «DISM /StartComponentCleanup».', '💔 ҚАТЕ (-1 ❤️): WinSxS-ті қолмен өшіруге болмайды! DISM қолданыңыз.', 'err');
+      } else {
+        loseLife(`Нельзя удалять ${t.name} — это критическая часть ОС!`, `${t.name} өшіруге болмайды — ОЖ-нің маңызды бөлігі!`);
+        log20(`💔 ОШИБКА (-1 ❤️): Попытка удалить ${t.name} заблокирована — это убьёт систему!`, `💔 ҚАТЕ (-1 ❤️): ${t.name} өшіру жүйені бұзады!`, 'err');
+      }
+    }
+
+    function p20RunDism() {
+      if (g2.dismDone) return;
+      g2.dismDone = true;
+      const ws = g2.tiles.find(x => x.id === 'winsxs');
+      if (ws) ws.cleaned = true;
+      log20('✅ +100 XP! DISM /StartComponentCleanup безопасно сжал старые компоненты WinSxS (+10 ГБ свободно)!', '✅ +100 XP! DISM WinSxS ескі компоненттерін қауіпсіз тазартты (+10 ГБ)!', 'ok');
+      showToast('✅ +100 XP! WinSxS очищен через DISM!');
+    }
+
+    function renderSim2() {
+      const freed = g2.tiles.reduce((s, t) => s + (t.cleaned ? (t.id === 'winsxs' ? 10 : t.gb) : 0), 0);
+      const safeAllDone = g2.tiles.filter(t => t.kind === 'safe').every(t => t.cleaned);
+      const targetDone = freed >= 25;
+
+      const mWrap = document.getElementById('sim2-missions');
+      const list = currentLang === 'ru'
+        ? [
+            { ok: safeAllDone, t: '1. Очистить на карте диска безопасный кэш: %TEMP%, SoftwareDistribution и Корзину.' },
+            { ok: g2.dismDone, t: '2. Очистить WinSxS строго через кнопку DISM (не удалять вручную!).' },
+            { ok: targetDone, t: '3. Освободить суммарно ≥ 25 ГБ на диске C:, не трогая System32 и pagefile.sys.' }
+          ]
+        : [
+            { ok: safeAllDone, t: '1. Картада %TEMP%, SoftwareDistribution және Себетті қауіпсіз тазарту.' },
+            { ok: g2.dismDone, t: '2. WinSxS қалтасын тек DISM батырмасы арқылы тазарту.' },
+            { ok: targetDone, t: '3. System32 мен pagefile.sys-ке тиіспей, барлығы ≥ 25 ГБ босату.' }
+          ];
+      mWrap.innerHTML = list.map(m => `<div class="mission-card ${m.ok ? 'done' : ''}"><strong>${m.ok ? '✅ ' : '⬜ '}</strong>${m.t}</div>`).join('');
+
+      document.getElementById('sim2-freed').textContent = `${freed} / 25 ГБ`;
+      document.getElementById('sim2-fill').style.width = `${Math.min(100, (freed / 25) * 100)}%`;
+
+      document.getElementById('wiztree-grid').innerHTML = g2.tiles.map(t => {
+        const cls = t.kind === 'safe' ? 'tm-safe' : (t.kind === 'dism' ? 'tm-dism' : 'tm-danger');
+        return `
+          <div class="tm-tile ${cls} ${t.cleaned ? 'cleaned' : ''}" style="grid-column: span ${t.span};" onclick="clickTile('${t.id}')">
+            <strong style="font-size:0.84rem; word-break:break-word;">${escapeHtml(t.name)}</strong>
+            <span style="font-family:var(--font-mono); font-size:0.8rem; font-weight:800;">${t.gb} GB</span>
+          </div>
+        `;
+      }).join('');
+
+      const con = document.getElementById('p20-console');
+      con.innerHTML = g2.logs.length
+        ? g2.logs.map(l => `<div class="log-line log-${l.type}">[${l.ts}] ${currentLang === 'ru' ? l.ru : l.kz}</div>`).join('')
+        : `<div class="log-line log-info">[wiztree] ${currentLang === 'ru' ? 'Нажмите на безопасные папки кэша на карте диска, а для WinSxS используйте DISM.' : 'Картадағы қауіпсіз кэш қалталарын басыңыз, ал WinSxS үшін DISM қолданыңыз.'}</div>`;
+      updateHudAndReport();
+    }
+
+    function resetSim2() {
+      g2 = { tiles: JSON.parse(JSON.stringify(TILES_INIT)), dismDone: false, logs: [] };
+      lives = 3;
+      renderSim2();
+    }
+
+    /* ------------------------------------------------------------------------
+       BLITZ QUIZ: EXACTLY 10 QUESTIONS (+400 XP)
+       ------------------------------------------------------------------------ */
+    const QUIZ_DATA = [
+      { correct: 1, ru: { q: '1. Что показывает атрибут S.M.A.R.T. «05» (Reallocated Sectors Count)?', opts: ['Температуру процессора', 'Количество переназначенных битых секторов диска', 'Скорость интернета', 'Объём ОЗУ'], expl: 'Атрибут 05 фиксирует физически сбойные секторы, заменённые резервными.' }, kz: { q: '1. S.M.A.R.T. «05» (Reallocated Sectors Count) атрибуты нені көрсетеді?', opts: ['Процессор температурасын', 'Резервтікке ауыстырылған бұзылған секторлар санын', 'Интернет жылдамдығын', 'ОЗУ көлемін'], expl: '05 атрибуты резервтікке ауыстырылған бұзылған секторларды тіркейді.' } },
+      { correct: 3, ru: { q: '2. Какой параметр оценивает гарантированный ресурс записи у SSD-накопителя?', opts: ['RPM (обороты в минуту)', 'DPI', 'IRQ', 'TBW (Terabytes Written)'], expl: 'TBW показывает, сколько терабайт данных производитель гарантирует записать на ячейки NAND.' }, kz: { q: '2. SSD жинақтағышының кепілді жазу ресурсын қай параметр бағалайды?', opts: ['RPM', 'DPI', 'IRQ', 'TBW (Terabytes Written)'], expl: 'TBW NAND ұяшықтарына жазуға болатын терабайт көлемін көрсетеді.' } },
+      { correct: 0, ru: { q: '3. Какая процедура обслуживания нужна для SSD вместо классической дефрагментации?', opts: ['Команда TRIM (Optimize-Volume -ReTrim)', 'Низкоуровневое форматирование', 'Сжатие диска', 'Отключение питания'], expl: 'TRIM сообщает контроллеру SSD, какие блоки свободны, сохраняя скорость записи и ресурс TBW.' }, kz: { q: '3. SSD үшін классикалық дефрагментацияның орнына қай процедура қажет?', opts: ['TRIM командасы (Optimize-Volume -ReTrim)', 'Төмен деңгейлі пішімдеу', 'Дискіні сығу', 'Қуатты өшіру'], expl: 'TRIM SSD контроллеріне бос блоктарды хабарлап, жылдамдық пен ресурсты сақтайды.' } },
+      { correct: 2, ru: { q: '4. Какая утилита проверяет целостность файловой системы NTFS и исправляет ошибки (/f /r)?', opts: ['ipconfig', 'notepad', 'chkdsk', 'taskmgr'], expl: 'chkdsk (Check Disk) проверяет метаданные ФС (/f) и физическую поверхность диска (/r).' }, kz: { q: '4. NTFS файлдық жүйесінің тұтастығын тексеріп, қателерді (/f /r) қай утилита түзетеді?', opts: ['ipconfig', 'notepad', 'chkdsk', 'taskmgr'], expl: 'chkdsk ФЖ метадеректерін (/f) және диск секторларын (/r) тексереді.' } },
+      { correct: 1, ru: { q: '5. Какая программа в Windows наглядно показывает здоровье и атрибуты S.M.A.R.T. (05, C5, C6)?', opts: ['Paint', 'CrystalDiskInfo', 'Калькулятор', 'Блокнот'], expl: 'CrystalDiskInfo — стандартный инструмент для чтения S.M.A.R.T., температуры и TBW.' }, kz: { q: '5. Windows-та S.M.A.R.T. (05, C5, C6) күйін қай бағдарлама көрнекі көрсетеді?', opts: ['Paint', 'CrystalDiskInfo', 'Калькулятор', 'Блокнот'], expl: 'CrystalDiskInfo — S.M.A.R.T., температура және TBW оқудың стандартты құралы.' } },
+      { correct: 0, ru: { q: '6. Почему WizTree строит карту занятого места на диске NTFS за несколько секунд?', opts: ['Читает таблицу MFT (Master File Table) напрямую', 'Удаляет все временные файлы', 'Сжимает диск в ZIP', 'Отключает антивирус'], expl: 'Прямое чтение MFT обходит медленный рекурсивный опрос каждой папки через API.' }, kz: { q: '6. WizTree NTFS дискісінің картасын неліктен бірнеше секундта құрады?', opts: ['MFT (Master File Table) кестесін тікелей оқиды', 'Барлық уақытша файлды өшіреді', 'Дискіні ZIP-ке сығады', 'Антивирусты өшіреді'], expl: 'MFT-ны тікелей оқу әдеттегі сканерлеуден ондаған есе жылдам.' } },
+      { correct: 3, ru: { q: '7. Как правильно и безопасно уменьшить размер системной папки C:\\Windows\\WinSxS?', opts: ['Удалить её вручную через Shift+Delete', 'Переименовать папку', 'Перенести её на флешку', 'Выполнить Dism.exe /online /Cleanup-Image /StartComponentCleanup'], expl: 'Только DISM безопасно удаляет устаревшие версии компонентов, сохраняя целостность Windows.' }, kz: { q: '7. C:\\Windows\\WinSxS жүйелік қалтасын қалай қауіпсіз кішірейтуге болады?', opts: ['Shift+Delete арқылы қолмен өшіру', 'Қалта атын өзгерту', 'Флешкаға көшіру', 'Dism.exe /online /Cleanup-Image /StartComponentCleanup орындау'], expl: 'Тек DISM Windows тұтастығын сақтай отырып ескі компоненттерді тазартады.' } },
+      { correct: 2, ru: { q: '8. Какая штатная утилита Windows запускает графическую «Очистку диска»?', opts: ['devmgmt.msc', 'services.msc', 'cleanmgr.exe', 'regedit.exe'], expl: 'cleanmgr.exe позволяет безопасно удалить кэш обновлений, эскизы, корзину и старые установки Windows.' }, kz: { q: '8. Windows-та графикалық «Дискіні тазарту» утилитасын қай команда ашады?', opts: ['devmgmt.msc', 'services.msc', 'cleanmgr.exe', 'regedit.exe'], expl: 'cleanmgr.exe жаңарту кэшін, себетті және ескі файлдарды қауіпсіз тазартады.' } },
+      { correct: 1, ru: { q: '9. Что хранится в папке C:\\Windows\\SoftwareDistribution\\Download?', opts: ['Личные документы пользователя', 'Кэш скачанных пакетов Центра обновления Windows', 'Пароли от браузера', 'Драйверы видеокарты в ОЗУ'], expl: 'После остановки службы wuauserv эту папку можно безопасно очистить от старых установщиков обновлений.' }, kz: { q: '9. C:\\Windows\\SoftwareDistribution\\Download қалтасында не сақталады?', opts: ['Пайдаланушының жеке құжаттары', 'Windows жаңарту орталығының жүктелген пакеттерінің кэші', 'Браузер құпиясөздері', 'ОЗУ-дағы видеокарта драйверлері'], expl: 'wuauserv тоқтатылған соң бұл кэшті қауіпсіз тазартуға болады.' } },
+      { correct: 0, ru: { q: '10. Какой минимальный запас свободного места рекомендуется оставлять на системном SSD (C:)?', opts: ['Не менее 10–15% объёма диска', 'Ровно 0 байт', 'Не более 100 МБ', 'Свободное место для SSD не имеет значения'], expl: 'Запас 10–15% необходим контроллеру SSD для выравнивания износа (Wear Leveling), TRIM и работы Windows.' }, kz: { q: '10. Жүйелік SSD (C:) дискісінде кемінде қанша бос орын қалдыру ұсынылады?', opts: ['Диск көлемінің кемінде 10–15%-ы', 'Дәл 0 байт', '100 МБ-тан аспауы керек', 'SSD үшін бос орын маңызды емес'], expl: '10–15% бос орын Wear Leveling, TRIM және Windows тұрақтылығы үшін қажет.' } }
+    ];
+
+    let userAnswers = new Array(QUIZ_DATA.length).fill(null);
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      const letters = ['A', 'B', 'C', 'D'];
+      container.innerHTML = QUIZ_DATA.map((item, qIdx) => {
+        const d = item[currentLang];
+        return `
+          <div class="quiz-item">
+            <div class="quiz-q">${escapeHtml(d.q)}</div>
+            <div class="quiz-options">
+              ${d.opts.map((opt, oIdx) => {
+                let cls = '';
+                if (quizGraded) {
+                  if (oIdx === item.correct) cls = 'is-correct';
+                  else if (userAnswers[qIdx] === oIdx && oIdx !== item.correct) cls = 'is-wrong';
+                }
+                const checked = userAnswers[qIdx] === oIdx ? 'checked' : '';
+                return `<label class="quiz-opt ${cls}"><input type="radio" name="q_${qIdx}" value="${oIdx}" ${checked} onchange="selectQuizAnswer(${qIdx}, ${oIdx})"><span><strong>${letters[oIdx]}.</strong> ${escapeHtml(opt)}</span></label>`;
+              }).join('')}
+            </div>
+            <div class="quiz-expl ${quizGraded ? 'show' : ''}">${escapeHtml(d.expl)}</div>
+          </div>
+        `;
+      }).join('');
+      renderQuizBanner();
+    }
+
+    function selectQuizAnswer(qIdx, oIdx) {
+      userAnswers[qIdx] = oIdx;
+      if (quizGraded) { quizGraded = false; renderQuiz(); }
+    }
+
+    function gradeQuiz() {
+      let correct = 0;
+      QUIZ_DATA.forEach((item, idx) => { if (userAnswers[idx] === item.correct) correct++; });
+      quizGraded = true;
+      quizScore = { correct, total: QUIZ_DATA.length };
+      renderQuiz();
+      updateHudAndReport();
+      document.getElementById('quiz-result-banner').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderQuizBanner() {
+      const b = document.getElementById('quiz-result-banner');
+      if (!quizGraded || !quizScore) { b.classList.remove('show'); return; }
+      const pct = Math.round((quizScore.correct / quizScore.total) * 100);
+      b.innerHTML = `<strong>🎯 ${currentLang === 'ru'
+        ? `Результат блиц-теста: ${quizScore.correct} / ${quizScore.total} (${pct}%) • +${quizScore.correct * 40} XP!`
+        : `Блиц-тест нәтижесі: ${quizScore.correct} / ${quizScore.total} (${pct}%) • +${quizScore.correct * 40} XP!`
+      }</strong>`;
+      b.classList.add('show');
+    }
+
+    function resetQuiz() {
+      userAnswers = new Array(QUIZ_DATA.length).fill(null);
+      quizGraded = false;
+      quizScore = null;
+      renderQuiz();
+      updateHudAndReport();
+    }
+
+    /* ------------------------------------------------------------------------
+       GAMIFICATION HUD (XP, LIVES, BADGES) + REPORT SYNC
+       ------------------------------------------------------------------------ */
+    function updateHudAndReport() {
+      const s1Cnt = [g1.m1, g1.m2, g1.m3].filter(Boolean).length;
+      const freed = g2.tiles.reduce((s, t) => s + (t.cleaned ? (t.id === 'winsxs' ? 10 : t.gb) : 0), 0);
+      const safeAllDone = g2.tiles.filter(t => t.kind === 'safe').every(t => t.cleaned);
+      const s2Cnt = [safeAllDone, g2.dismDone, freed >= 25].filter(Boolean).length;
+
+      const tfXp = Object.values(tfState).filter(v => v === 'ok').length * 25;
+      const qXp = quizScore ? quizScore.correct * 40 : 0;
+      const xp = s1Cnt * 100 + s2Cnt * 100 + tfXp + qXp;
+
+      let rankRu = 'Стажёр СПО', rankKz = 'ЖБҚ тағылымгері', icon = '🩺';
+      if (xp >= 1000) { rankRu = 'Архитектор СПО (Легенда)'; rankKz = 'ЖБҚ сәулетшісі (Аңыз)'; icon = '👑'; }
+      else if (xp >= 650) { rankRu = 'Системный инженер'; rankKz = 'Жүйелік инженер'; icon = '⚡'; }
+      else if (xp >= 300) { rankRu = 'Младший оператор'; rankKz = 'Кіші оператор'; icon = '🔧'; }
+
+      const hearts = '❤️'.repeat(lives) + '🖤'.repeat(3 - lives);
+      document.getElementById('hud-avatar').textContent = icon;
+      document.getElementById('hud-rank-name').textContent = currentLang === 'ru' ? rankRu : rankKz;
+      document.getElementById('hud-lives').textContent = hearts;
+      document.getElementById('hud-xp-txt').textContent = `${xp} / 1150 XP`;
+      document.getElementById('hud-xp-fill').style.width = `${Math.min(100, (xp / 1150) * 100)}%`;
+
+      document.getElementById('ach-smart').classList.toggle('unlocked', s1Cnt === 3);
+      document.getElementById('ach-clean').classList.toggle('unlocked', s2Cnt === 3);
+      document.getElementById('ach-flawless').classList.toggle('unlocked', s1Cnt === 3 && s2Cnt === 3 && lives === 3);
+      document.getElementById('ach-quiz').classList.toggle('unlocked', !!(quizScore && quizScore.correct >= 8));
+
+      document.getElementById('rep-sim1-val').textContent = `${s1Cnt} / 3 (+${s1Cnt * 100} XP)`;
+      document.getElementById('rep-sim2-val').textContent = `${s2Cnt} / 3 (${freed} ГБ)`;
+      document.getElementById('rep-quiz-val').textContent = quizScore
+        ? `${quizScore.correct}/${quizScore.total} • ${xp} XP • ${hearts}`
+        : `— • ${xp} XP • ${hearts}`;
+    }
+
+    /* ------------------------------------------------------------------------
+       TABLES, CLI, REPORT & UTILITIES
+       ------------------------------------------------------------------------ */
+    function renderLectureTables() {
+      document.getElementById('smart-tbody').innerHTML = SMART_TABLE.map(r => `
+        <tr>
+          <td><strong>${r.attr}</strong></td>
+          <td><code>${r.id}</code></td>
+          <td>${currentLang === 'ru' ? r.ru : r.kz}</td>
+          <td>${currentLang === 'ru' ? r.riskRu : r.riskKz}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderCliBlocks() {
+      const renderList = (id, list) => {
+        const el = document.getElementById(id);
+        el.innerHTML = list.map(item => `
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">${escapeHtml(item.cmd)}</div>
+              <div class="cmd-desc">${escapeHtml(item[currentLang])}</div>
+            </div>
+            <button type="button" class="btn-copy">📋 ${I18N[currentLang].copyBtn}</button>
+          </div>
+        `).join('');
+        el.querySelectorAll('.btn-copy').forEach((btn, idx) => { btn.onclick = () => copyText(list[idx].cmd); });
+      };
+      renderList('cli-list-19', CLI_19);
+      renderList('cli-list-20', CLI_20);
+    }
+
+    function copyText(str) {
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = str; ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.fontSize = '16px';
+        document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, str.length);
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast(I18N[currentLang].toastCopied);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).then(() => showToast(I18N[currentLang].toastCopied), fallback);
+      } else { fallback(); }
+    }
+
+    function saveReportFields() {
+      const data = {
+        name: document.getElementById('stu-name').value,
+        group: document.getElementById('stu-group').value,
+        date: document.getElementById('stu-date').value,
+        ans19: document.getElementById('ans-p19').value,
+        ans20: document.getElementById('ans-p20').value
+      };
+      try { localStorage.setItem(KEY_REPORT, JSON.stringify(data)); } catch (e) {}
+    }
+
+    function loadReportFields() {
+      const today = new Date().toISOString().split('T')[0];
+      try {
+        const raw = localStorage.getItem(KEY_REPORT);
+        if (raw) {
+          const d = JSON.parse(raw);
+          document.getElementById('stu-name').value = d.name || '';
+          document.getElementById('stu-group').value = d.group || '';
+          document.getElementById('stu-date').value = d.date || today;
+          document.getElementById('ans-p19').value = d.ans19 || '';
+          document.getElementById('ans-p20').value = d.ans20 || '';
+          return;
+        }
+      } catch (e) {}
+      document.getElementById('stu-date').value = today;
+    }
+
+    function copyReportText() {
+      const name = document.getElementById('stu-name').value.trim() || '—';
+      const group = document.getElementById('stu-group').value.trim() || '—';
+      const date = document.getElementById('stu-date').value || '—';
+      const ans19 = document.getElementById('ans-p19').value.trim() || '—';
+      const ans20 = document.getElementById('ans-p20').value.trim() || '—';
+      const r1 = document.getElementById('rep-sim1-val').textContent;
+      const r2 = document.getElementById('rep-sim2-val').textContent;
+      const q = document.getElementById('rep-quiz-val').textContent;
+      copyText(`СПО • ОТЧЕТ 19–20\nСтудент: ${name} | Группа: ${group} | Дата: ${date}\nКвест 19: ${r1}\nКвест 20: ${r2}\nБлиц-тест / XP / Жизни: ${q}\n\nS.M.A.R.T. и прогноз (19):\n${ans19}\n\nРегламент очистки класса (20):\n${ans20}`);
+    }
+
+    function downloadReportHtml() {
+      const rawName = document.getElementById('stu-name').value.trim();
+      const name = escapeHtml(rawName || '—');
+      const group = escapeHtml(document.getElementById('stu-group').value.trim() || '—');
+      const date = escapeHtml(document.getElementById('stu-date').value || '—');
+      const ans19 = escapeHtml(document.getElementById('ans-p19').value.trim() || '—').replace(/\n/g, '<br>');
+      const ans20 = escapeHtml(document.getElementById('ans-p20').value.trim() || '—').replace(/\n/g, '<br>');
+      const r1 = escapeHtml(document.getElementById('rep-sim1-val').textContent);
+      const r2 = escapeHtml(document.getElementById('rep-sim2-val').textContent);
+      const q = escapeHtml(document.getElementById('rep-quiz-val').textContent);
+      const surname = (rawName.split(/\s+/)[0] || 'student').toLowerCase().replace(/[^a-zа-яё0-9_-]/gi, '');
+      const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Отчет СПО 19-20</title><style>body{font-family:Arial,sans-serif;max-width:820px;margin:24px auto;padding:0 16px;line-height:1.6}h1{color:#0d9488;border-bottom:2px solid #0d9488}.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin-bottom:14px}</style></head><body><h1>Отчет по лабораторной работе 19–20 (СПО)</h1><div class="box"><strong>Студент:</strong> ${name} | <strong>Группа:</strong> ${group} | <strong>Дата:</strong> ${date}<br><strong>Квест 19:</strong> ${r1} | <strong>Квест 20:</strong> ${r2}<br><strong>Блиц-тест / XP / Жизни:</strong> ${q}</div><div class="box"><h3>Задание 19 (S.M.A.R.T. и прогноз ресурса)</h3>${ans19}</div><div class="box"><h3>Задание 20 (Регламент очистки компьютерного класса)</h3>${ans20}</div></body></html>`;
+      triggerDownload(html, `report_spo_19_20_${surname || 'student'}.html`);
+      showToast(I18N[currentLang].toastRepSaved);
+    }
+
+    function downloadPortalHtml() {
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll('script').forEach(s => { if (s.id !== 'spo-main-script' && s.id !== 'spo-theme-init') s.remove(); });
+      const toastEl = clone.querySelector('#toast');
+      if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
+      triggerDownload('<!DOCTYPE html>\n' + clone.outerHTML, 'spo_lab_19_20.html');
+      showToast(I18N[currentLang].toastPortalSaved);
+    }
+
+    function triggerDownload(content, filename) {
+      const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function switchTab(num) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`tab-${num}`).classList.add('active');
+      document.querySelector(`.tab-btn[data-tab="${num}"]`).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function applyTheme(theme) {
+      currentTheme = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      document.getElementById('btn-theme').textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+      try { localStorage.setItem(KEY_THEME, currentTheme); } catch (e) {}
+    }
+
+    function toggleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+
+    function setLang(lang) {
+      currentLang = lang === 'kz' ? 'kz' : 'ru';
+      document.documentElement.lang = currentLang === 'kz' ? 'kk' : 'ru';
+      document.getElementById('btn-lang-ru').classList.toggle('active', currentLang === 'ru');
+      document.getElementById('btn-lang-kz').classList.toggle('active', currentLang === 'kz');
+      try { localStorage.setItem(KEY_LANG, currentLang); } catch (e) {}
+
+      const dict = I18N[currentLang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (dict[k] !== undefined) el.textContent = dict[k];
+      });
+
+      renderLectureTables();
+      renderTfCards();
+      renderCliBlocks();
+      renderSim1();
+      renderSim2();
+      renderQuiz();
+      updateHudAndReport();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTheme(currentTheme);
+      loadReportFields();
+      setLang(currentLang);
+    });
+  </script>
+</body>
+</html>
