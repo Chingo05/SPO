@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>СПО • Лабораторная 35–36: Антивирусная защита, Цифровая гигиена и HelpDesk</title>
+  <script id="spo-theme-init">
+    (function () {
+      try {
+        var t = localStorage.getItem('spo_portal_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & THEME VARIABLES (EMERALD-TEAL & CRISP BLUE)
+       ========================================================================== */
+    :root {
+      --bg-body: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-surface-alt: #f1f5f9;
+      --bg-code: #0f172a;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-code: #e2e8f0;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-soft: rgba(13, 148, 136, 0.12);
+      --secondary: #0284c7;
+      --secondary-soft: rgba(2, 132, 199, 0.12);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.14);
+      --purple: #7c3aed;
+      --purple-soft: rgba(124, 58, 237, 0.12);
+
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #0f172a;
+      --bg-code: #020617;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-code: #e2e8f0;
+      --border: #334155;
+      --border-soft: #273549;
+
+      --primary: #14b8a6;
+      --primary-hover: #2dd4bf;
+      --primary-soft: rgba(20, 184, 166, 0.18);
+      --secondary: #38bdf8;
+      --secondary-soft: rgba(56, 189, 248, 0.18);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.18);
+
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.18);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.18);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.18);
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+
+    body {
+      margin: 0; padding: 0; font-family: var(--font-sans);
+      background: var(--bg-body); color: var(--text-main);
+      line-height: 1.6; min-height: 100vh; overflow-x: hidden;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    h1, h2, h3, h4 { margin: 0 0 0.65rem 0; line-height: 1.25; letter-spacing: -0.015em; }
+    p { margin: 0 0 0.85rem 0; }
+    ul, ol { margin: 0 0 1rem 0; padding-left: 1.35rem; }
+    li { margin-bottom: 0.35rem; }
+
+    code {
+      font-family: var(--font-mono); font-size: 0.87em;
+      background: var(--primary-soft); color: var(--primary);
+      padding: 0.12em 0.4em; border-radius: 5px; word-break: break-word;
+    }
+
+    /* HEADER */
+    .site-header {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--bg-surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-sm);
+    }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 12px 16px 0 16px; }
+    .header-row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .header-badges, .header-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn, .btn-link {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 44px; padding: 0 14px; border-radius: 10px;
+      font-family: inherit; font-size: 0.9rem; font-weight: 600;
+      text-decoration: none; cursor: pointer; border: 1px solid var(--border);
+      background: var(--bg-surface-alt); color: var(--text-main);
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      -webkit-tap-highlight-color: transparent; user-select: none;
+    }
+    .btn:active, .btn-link:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-sm { min-height: 42px; padding: 0 12px; font-size: 0.84rem; }
+
+    .btn-back { background: var(--secondary-soft); border-color: rgba(2, 132, 199, 0.35); color: var(--secondary); }
+    .btn-back:hover { background: var(--secondary); color: #ffffff; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); border-color: transparent; color: #ffffff; }
+    .btn-primary:hover { filter: brightness(1.07); }
+    .btn-outline-primary { background: var(--primary-soft); border-color: rgba(13, 148, 136, 0.35); color: var(--primary); }
+    .btn-outline-primary:hover { background: var(--primary); color: #ffffff; }
+    .btn-danger { background: var(--danger-soft); border-color: rgba(220, 38, 38, 0.35); color: var(--danger); }
+    .btn-danger:hover { background: var(--danger); color: #ffffff; }
+
+    .course-pill {
+      display: inline-flex; align-items: center; min-height: 42px; padding: 0 12px;
+      border-radius: 10px; font-size: 0.84rem; font-weight: 700;
+      background: var(--emerald-soft); color: var(--primary); border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .lang-switch { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--bg-surface-alt); }
+    .lang-switch button { min-height: 42px; min-width: 44px; border: none; background: transparent; color: var(--text-muted); font-weight: 700; font-size: 0.86rem; cursor: pointer; padding: 0 12px; transition: background 0.18s, color 0.18s; }
+    .lang-switch button.active { background: var(--primary); color: #ffffff; }
+
+    .header-title-row { margin-bottom: 10px; }
+    .portal-title {
+      font-size: 1.28rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin-bottom: 2px;
+    }
+    .portal-subtitle { font-size: 0.88rem; color: var(--text-muted); margin: 0; }
+
+    .tabs-nav {
+      display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; padding-bottom: 2px; margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+    }
+    .tabs-nav::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 0 0 auto; min-height: 44px; padding: 0 16px; border: none; border-bottom: 3px solid transparent;
+      background: transparent; color: var(--text-muted); font-family: inherit; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+      border-radius: 10px 10px 0 0; transition: color 0.18s, background 0.18s, border-color 0.18s;
+    }
+    .tab-btn:hover { color: var(--text-main); background: var(--bg-surface-alt); }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: var(--primary-soft); }
+
+    @media (max-width: 768px) {
+      .site-header { position: static !important; }
+      .header-row-top { flex-direction: column; align-items: stretch; gap: 8px; }
+      .header-badges, .header-controls { justify-content: space-between; }
+      .portal-title { font-size: 1.1rem; }
+    }
+
+    /* GAMIFICATION HUD */
+    .game-hud {
+      background: linear-gradient(135deg, var(--primary-soft), var(--secondary-soft));
+      border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 14px 18px; margin-bottom: 18px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    }
+    .hud-left { display: flex; align-items: center; gap: 12px; flex: 1 1 240px; }
+    .hud-avatar {
+      width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff; font-size: 1.4rem; display: flex; align-items: center; justify-content: center;
+    }
+    .hud-rank { font-weight: 800; font-size: 0.98rem; color: var(--text-main); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hud-lives { font-size: 1rem; letter-spacing: 2px; background: var(--bg-surface); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+    .hud-xp-row { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+    .hud-xp-bar { width: 170px; max-width: 45vw; height: 9px; background: var(--bg-surface); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .hud-xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--emerald), var(--secondary)); transition: width 0.35s ease; }
+    .hud-xp-txt { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 800; color: var(--primary); }
+
+    .hud-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ach-badge {
+      padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-muted);
+      opacity: 0.55; transition: 0.25s;
+    }
+    .ach-badge.unlocked { opacity: 1; background: var(--emerald-soft); border-color: var(--emerald); color: var(--emerald); box-shadow: 0 2px 10px rgba(16, 185, 129, 0.2); }
+
+    /* LAYOUT & CARDS */
+    .main-container { max-width: 1200px; margin: 0 auto; padding: 20px 16px 52px 16px; }
+    .tab-panel { display: none; animation: fadeIn 0.2s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow-sm); }
+    .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-soft); }
+
+    .section-tag { display: inline-block; font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); margin-bottom: 8px; }
+    .section-tag.blue { background: var(--secondary-soft); color: var(--secondary); }
+
+    .callout { border-left: 4px solid var(--primary); background: var(--primary-soft); padding: 14px 16px; border-radius: 0 var(--radius-md) var(--radius-md) 0; margin: 14px 0; }
+    .callout.blue { border-left-color: var(--secondary); background: var(--secondary-soft); }
+    .callout.warning { border-left-color: var(--warning); background: var(--warning-soft); }
+    .callout-title { font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+
+    .fact-card { background: var(--bg-surface-alt); border: 1px solid var(--border); border-top: 3px solid var(--purple); border-radius: var(--radius-md); padding: 14px; }
+    .fact-card h4 { font-size: 0.92rem; color: var(--purple); margin-bottom: 6px; }
+    .fact-card p { font-size: 0.85rem; margin: 0; color: var(--text-muted); line-height: 1.5; }
+
+    .tf-card { background: var(--bg-surface-alt); border: 1px solid var(--border); border-top: 3px solid var(--secondary); border-radius: var(--radius-md); padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .tf-card.solved-ok { border-top-color: var(--emerald); background: var(--emerald-soft); }
+    .tf-card.solved-err { border-top-color: var(--warning); }
+    .tf-q { font-size: 0.88rem; font-weight: 700; color: var(--text-main); }
+    .tf-btns { display: flex; gap: 8px; }
+    .tf-btns button { flex: 1; min-height: 38px; padding: 0 8px; font-size: 0.82rem; }
+    .tf-res { font-size: 0.82rem; color: var(--text-muted); line-height: 1.45; }
+
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: var(--radius-md); margin: 12px 0; }
+    table { width: 100%; border-collapse: collapse; min-width: 560px; font-size: 0.88rem; }
+    th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+    th { background: var(--bg-surface-alt); font-weight: 700; color: var(--text-main); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 780px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .status-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .status-ok { background: var(--emerald-soft); color: var(--emerald); }
+    .status-err { background: var(--danger-soft); color: var(--danger); }
+    .status-warn { background: var(--warning-soft); color: var(--warning); }
+
+    /* CLI & SIMULATORS */
+    .cmd-list { display: flex; flex-direction: column; gap: 10px; }
+    .cmd-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--bg-code); color: var(--text-code); padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid #334155; }
+    .cmd-info { flex: 1 1 260px; min-width: 0; }
+    .cmd-code { font-family: var(--font-mono); font-size: 0.88rem; color: #5eead4; word-break: break-all; margin-bottom: 4px; }
+    .cmd-desc { font-size: 0.81rem; color: #94a3b8; }
+    .btn-copy { min-height: 42px; padding: 0 14px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 0.84rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-copy:hover { background: var(--primary); border-color: var(--primary); }
+
+    .sim-progress-bar { display: flex; align-items: center; gap: 10px; background: var(--bg-surface-alt); border: 1px solid var(--border); padding: 10px 14px; border-radius: var(--radius-md); margin-bottom: 14px; flex-wrap: wrap; }
+    .progress-track { flex: 1 1 150px; height: 10px; background: var(--border-soft); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--emerald), var(--secondary)); transition: width 0.3s ease; }
+
+    .drive-card { background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .drive-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .console-log { background: var(--bg-code); color: #cbd5e1; font-family: var(--font-mono); font-size: 0.81rem; padding: 12px; border-radius: var(--radius-md); max-height: 165px; overflow-y: auto; margin-top: 14px; border: 1px solid #334155; }
+    .log-line { margin-bottom: 4px; }
+    .log-ok { color: #34d399; }
+    .log-err { color: #f87171; }
+    .log-warn { color: #fbbf24; }
+    .log-info { color: #38bdf8; }
+
+    /* QUIZ */
+    .quiz-item { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 14px; }
+    .quiz-q { font-weight: 700; margin-bottom: 10px; font-size: 0.96rem; }
+    .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+    .quiz-opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-surface-alt); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+    .quiz-opt:hover { border-color: var(--primary); }
+    .quiz-opt input[type="radio"] { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+    .quiz-opt.is-correct { border-color: var(--emerald); background: var(--emerald-soft); }
+    .quiz-opt.is-wrong { border-color: var(--danger); background: var(--danger-soft); }
+    .quiz-expl { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 0.86rem; background: var(--bg-surface-alt); border-left: 3px solid var(--secondary); display: none; }
+    .quiz-expl.show { display: block; }
+    .quiz-result-banner { padding: 16px; border-radius: var(--radius-md); background: var(--primary-soft); border: 1px solid var(--primary); margin-bottom: 16px; display: none; }
+    .quiz-result-banner.show { display: block; }
+
+    /* FORMS & REPORT */
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.92rem; }
+    .form-input, .form-textarea {
+      width: 100%; font-family: var(--font-sans); font-size: 16px !important;
+      padding: 11px 14px; min-height: 44px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-surface-alt); color: var(--text-main);
+    }
+    .form-input:focus, .form-textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .form-textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
+
+    .summary-card { background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; }
+    .stat-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .stat-value { font-size: 1.05rem; font-weight: 800; margin-top: 4px; }
+    .report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 999;
+      background: #0f172a; color: #f8fafc; padding: 12px 18px; border-radius: 12px;
+      font-size: 0.88rem; font-weight: 600; box-shadow: var(--shadow-md); border: 1px solid #334155;
+      opacity: 0; transform: translateY(12px); pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease; max-width: calc(100vw - 40px);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      .site-header, .tabs-nav, .report-actions, .toast, .no-print, .game-hud { display: none !important; }
+      .tab-panel { display: none !important; }
+      #tab-5 { display: block !important; }
+      .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+      .form-input, .form-textarea { border: 1px solid #94a3b8 !important; background: #ffffff !important; color: #000000 !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-row-top">
+        <div class="header-badges">
+          <a href="index.html" target="_self" class="btn-link btn-back" data-i18n="backLink">← Все лабы</a>
+          <span class="course-pill" data-i18n="courseBadge">СПО • Пары 35–36 (Финал)</span>
+        </div>
+
+        <div class="header-controls">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" id="btn-lang-ru" class="active" onclick="setLang('ru')">RU</button>
+            <button type="button" id="btn-lang-kz" onclick="setLang('kz')">KZ</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-theme" onclick="toggleTheme()" aria-label="Theme">☀️</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="downloadPortalHtml()" data-i18n="downloadHtmlBtn">⬇ Скачать .html</button>
+        </div>
+      </div>
+
+      <div class="header-title-row">
+        <h1 class="portal-title" data-i18n="portalTitle">Лабораторная работа 35–36: Антивирусная защита, Гигиена и HelpDesk</h1>
+        <p class="portal-subtitle" data-i18n="portalSubtitle">Финальный модуль СПО • Геймифицированный практикум (Жизни ❤️❤️❤️ + Разбор теста)</p>
+      </div>
+
+      <nav class="tabs-nav" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="1" onclick="switchTab(1)" data-i18n="tab1">1. Лекция + Факты</button>
+        <button type="button" class="tab-btn" data-tab="2" onclick="switchTab(2)" data-i18n="tab2">2. Пара 35 (Киберзащита)</button>
+        <button type="button" class="tab-btn" data-tab="3" onclick="switchTab(3)" data-i18n="tab3">3. Пара 36 (Аврал HelpDesk)</button>
+        <button type="button" class="tab-btn" data-tab="4" onclick="switchTab(4)" data-i18n="tab4">4. Блиц-тест (10)</button>
+        <button type="button" class="tab-btn" data-tab="5" onclick="switchTab(5)" data-i18n="tab5">5. Отчет и Портфолио</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- GAMIFICATION HUD -->
+    <div class="game-hud no-print">
+      <div class="hud-left">
+        <div class="hud-avatar" id="hud-avatar">🛡️</div>
+        <div>
+          <div class="hud-rank">
+            <span id="hud-rank-name">Стажёр HelpDesk</span>
+            <span class="hud-lives" id="hud-lives">❤️❤️❤️</span>
+          </div>
+          <div class="hud-xp-row">
+            <div class="hud-xp-bar"><div class="hud-xp-fill" id="hud-xp-fill"></div></div>
+            <span class="hud-xp-txt" id="hud-xp-txt">0 / 1150 XP</span>
+          </div>
+        </div>
+      </div>
+      <div class="hud-badges">
+        <span class="ach-badge" id="ach-sec" data-i18n="achSec">🛡️ Офицер защиты</span>
+        <span class="ach-badge" id="ach-hd" data-i18n="achHd">🎧 Герой HelpDesk</span>
+        <span class="ach-badge" id="ach-flawless" data-i18n="achFlawless">💎 Без ошибок</span>
+        <span class="ach-badge" id="ach-quiz" data-i18n="achQuiz">🏆 Выпускник СПО</span>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         TAB 1: LECTURE + INTERESTING FACTS + TRUE/FALSE
+         ====================================================================== -->
+    <section id="tab-1" class="tab-panel active">
+      <!-- Pair 35 -->
+      <article class="card">
+        <span class="section-tag" data-i18n="p35Tag">Пара 35 • 2 часа</span>
+        <h2 data-i18n="p35Title">Антивирусная профилактика, встроенная защита ОС и базовая цифровая гигиена оператора</h2>
+        <div class="callout">
+          <div class="callout-title" data-i18n="p35AnT">🧬 Аналогия: «Иммунитет организма и санитарный контроль на входе»</div>
+          <p data-i18n="p35AnD" style="margin-bottom:0;">Встроенная защита Windows работает как многоуровневый иммунитет: <strong>Защитник Windows</strong> (проактивная защита и карантин), <strong>UAC</strong> (контроль учётных записей — не даёт программам тайно получить права админа) и <strong>Брандмауэр</strong> (<code>wf.msc</code> — санитарный контроль сетевых портов). А подозрительный файл проверяют без запуска — снимают хэш-сумму командой <code>Get-FileHash</code> (SHA256) и сверяют в VirusTotal!</p>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="fact-card">
+            <h4 data-i18n="f35_1_t">💡 Факт: Эффект лавины в SHA-256</h4>
+            <p data-i18n="f35_1_d">Если изменить в файле размером 2 ГБ хотя бы один бит (даже пробел), его хэш-сумма SHA-256 изменится до неузнаваемости. Так оператор гарантированно отличает оригинал от трояна!</p>
+          </div>
+          <div class="fact-card">
+            <h4 data-i18n="f35_2_t">💡 Факт: Почему UAC нельзя отключать</h4>
+            <p data-i18n="f35_2_d">Окно «Разрешить этому приложению вносить изменения?» раздражает новичков, но именно оно останавливает 80% вирусов-шифровальщиков, которые пытаются молча получить права администратора.</p>
+          </div>
+          <div class="fact-card">
+            <h4 data-i18n="f35_3_t">💡 Факт: Карантин безопаснее удаления</h4>
+            <p data-i18n="f35_3_d">Антивирус сначала помещает подозрительный файл в <strong>Карантин</strong> (зашифрованный изолятор, откуда файл не может запуститься). Если срабатывание оказалось ложным (например, на 1С), файл легко вернуть.</p>
+          </div>
+        </div>
+        <div class="grid-3" id="tf-grid-35"></div>
+      </article>
+
+      <!-- Pair 36 -->
+      <article class="card">
+        <span class="section-tag blue" data-i18n="p36Tag">Пара 36 • Итоговая деловая игра • 2 часа</span>
+        <h2 data-i18n="p36Title">Итоговая командная ролевая игра «Служба техподдержки (HelpDesk)» и защита кейсов</h2>
+        <div class="callout blue">
+          <div class="callout-title" data-i18n="p36AnT">🎧 Брифинг руководителя ИТ-отдела: правила 1-й и 2-й линии поддержки</div>
+          <p data-i18n="p36AnD" style="margin-bottom:0;">Профессиональная техподдержка работает по чёткому регламенту: <strong>SLA</strong> (жёсткий срок реакции и решения заявки), <strong>вежливая коммуникация</strong> без обвинений пользователя, <strong>локализация симптомов</strong> (вопросы + чтение логов), <strong>устранение корневой причины</strong> (а не просто «перезагрузите») и <strong>фиксация решения в Базе знаний (KB)</strong>, чтобы в следующий раз инцидент решался за 2 минуты.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thLine">Линия / Этап HelpDesk</th>
+                <th data-i18n="thRole">Задачи оператора</th>
+                <th data-i18n="thTools">Главные инструменты курса СПО</th>
+              </tr>
+            </thead>
+            <tbody id="hd-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="fact-card">
+            <h4 data-i18n="f36_1_t">💡 Факт: Правило 80/20 в HelpDesk</h4>
+            <p data-i18n="f36_1_d">До 80% всех обращений в ИТ-отдел закрываются типовыми чек-листами 1-й линии: перезапуск Spooler, очистка кэша DNS, проверка прав NTFS, чистка %TEMP% и сброс зависших процессов.</p>
+          </div>
+          <div class="fact-card">
+            <h4 data-i18n="f36_2_t">💡 Факт: Зачем нужна База знаний (KB)</h4>
+            <p data-i18n="f36_2_d">Если оператор починил редкий сбой, но не записал инструкцию в Базу знаний — через месяц его коллега снова потратит 2 часа на тот же поиск. Документация экономит время всей команды!</p>
+          </div>
+          <div class="fact-card">
+            <h4 data-i18n="f36_3_t">💡 Факт: SLA измеряется в минутах</h4>
+            <p data-i18n="f36_3_d">В корпоративном SLA инцидент уровня P1 (не работает касса или сервер 1С) требует реакции за 15 минут. Чёткое распределение ролей в смене решает успех всей команды.</p>
+          </div>
+        </div>
+        <div class="grid-3" id="tf-grid-36"></div>
+      </article>
+    </section>
+
+    <!-- ======================================================================
+         TAB 2: PAIR 35 GAMIFIED QUEST (SECURITY AUDIT — 3 MISSIONS)
+         ====================================================================== -->
+    <section id="tab-2" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag" data-i18n="q35Tag">Аудит безопасности • Пара 35 (+300 XP)</span>
+            <h2 data-i18n="q35Title">Защита рабочего места: SHA-256, Брандмауэр и Автозагрузка (3 задания)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetQ35()" data-i18n="btnReset">↻ Сбросить</button>
+        </div>
+        <div class="sim-progress-bar">
+          <strong data-i18n="progLbl">Выполнено:</strong>
+          <span id="q35-cnt" style="font-weight:800; color:var(--primary);">0 / 3</span>
+          <div class="progress-track"><div class="progress-fill" id="q35-fill"></div></div>
+        </div>
+        <div class="grid-3">
+          <div class="drive-card">
+            <div class="drive-top"><strong>🧪 1. Подозрительный файл</strong><span class="status-badge status-warn" id="q35-b1">Ожидает</span></div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="q35d1">На почту пришёл архив <code>Счет_оплата.exe</code>. Как безопасно проверить его, НЕ запуская?</p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="act35(1, true)">Get-FileHash -Algorithm SHA256 → VirusTotal</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="act35(1, false)" data-i18n="q35b1no">Запустить от имени Администратора (-1 ❤️)</button>
+            </div>
+          </div>
+          <div class="drive-card">
+            <div class="drive-top"><strong>🧱 2. Исключение и Брандмауэр</strong><span class="status-badge status-warn" id="q35-b2">Ожидает</span></div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="q35d2">Брандмауэр блокирует порт 1541 для легального сервера 1С. Как правильно открыть доступ?</p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="act35(2, true)" data-i18n="q35b2ok">Создать правило в wf.msc только для порта 1541</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="act35(2, false)" data-i18n="q35b2no">Полностью отключить Брандмауэр и Защитник (-1 ❤️)</button>
+            </div>
+          </div>
+          <div class="drive-card">
+            <div class="drive-top"><strong>🕵️ 3. Подозрительный автозапуск</strong><span class="status-badge status-warn" id="q35-b3">Ожидает</span></div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="q35d3">В автозагрузке найдена запись без цифровой подписи: <code>C:\Users\...\Temp\svchost_upd.exe</code>. Действие?</p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="act35(3, true)" data-i18n="q35b3ok">Отключить в Autoruns, проверить хэш и просканировать Defender</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="act35(3, false)" data-i18n="q35b3no">Добавить папку Temp в исключения антивируса (-1 ❤️)</button>
+            </div>
+          </div>
+        </div>
+        <div class="console-log" id="con-35"></div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="cli35Title">⌨️ Команды аудита безопасности (Defender / wf.msc / Get-FileHash) для Пары 35</h3>
+        <div class="cmd-list" id="cli-list-35"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 3: PAIR 36 GAMIFIED QUEST ("АВРАЛ В HELPDESK" — 3 TICKETS)
+         ====================================================================== -->
+    <section id="tab-3" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag blue" data-i18n="q36Tag">Деловая игра «Аврал в HelpDesk» • Пара 36 (+300 XP)</span>
+            <h2 data-i18n="q36Title">3 горячих тикета на смену: почини сбои в рамках SLA! (3 задания)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetQ36()" data-i18n="btnReset">↻ Сбросить</button>
+        </div>
+        <div class="sim-progress-bar">
+          <strong data-i18n="progLbl">Закрыто тикетов:</strong>
+          <span id="q36-cnt" style="font-weight:800; color:var(--secondary);">0 / 3</span>
+          <div class="progress-track"><div class="progress-fill" id="q36-fill"></div></div>
+        </div>
+        <div class="grid-3">
+          <div class="drive-card">
+            <div class="drive-top"><strong>🖨️ Тикет #101 (Бухгалтерия)</strong><span class="status-badge status-warn" id="q36-b1">В работе</span></div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="q36d1">«Принтер завис, очередь печати не очищается, горит сдача отчёта!» Ваши действия?</p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="act36(1, true)" data-i18n="q36b1ok">net stop spooler → очистить PRINTERS → net start spooler</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="act36(1, false)" data-i18n="q36b1no">Переустановить Windows на ПК бухгалтера (-1 ❤️)</button>
+            </div>
+          </div>
+          <div class="drive-card">
+            <div class="drive-top"><strong>📁 Тикет #102 (Отдел кадров)</strong><span class="status-badge status-warn" id="q36-b2">В работе</span></div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="q36d2">«Новый сотрудник в группе Кадры (Allow) не может открыть папку — у него стоит Deny из группы Стажёры!»</p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="act36(2, true)" data-i18n="q36b2ok">Убрать пользователя из «Стажёры» (снять конфликт Deny &gt; Allow)</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="act36(2, false)" data-i18n="q36b2no">Выдать Everyone Полный доступ на всю папку (-1 ❤️)</button>
+            </div>
+          </div>
+          <div class="drive-card">
+            <div class="drive-top"><strong>🐢 Тикет #103 (Директор)</strong><span class="status-badge status-warn" id="q36-b3">В работе</span></div>
+            <p style="font-size:0.83rem; margin:0; color:var(--text-muted);" data-i18n="q36d3">«ПК грузится 4 минуты, на диске C: осталось 300 МБ, Event ID 1000 сыпет ошибками!»</p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="act36(3, true)" data-i18n="q36b3ok">WizTree + cleanmgr/DISM + аудит автозагрузки + запись в KB</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="act36(3, false)" data-i18n="q36b3no">Удалить вручную C:\Windows\WinSxS (-1 ❤️)</button>
+            </div>
+          </div>
+        </div>
+        <div class="console-log" id="con-36"></div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="cli36Title">⌨️ Финальная шпаргалка оператора HelpDesk (экспресс-набор команд)</h3>
+        <div class="cmd-list" id="cli-list-36"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 4: BLITZ QUIZ (10 QUESTIONS, +400 XP)
+         ====================================================================== -->
+    <section id="tab-4" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="section-tag" data-i18n="quizTag">Финальный блиц-контроль • 10 вопросов (+400 XP)</span>
+            <h2 data-i18n="quizTitle">Тест по парам 35 и 36 (Кибербезопасность, Гигиена и HelpDesk)</h2>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="resetQuiz()" data-i18n="quizResetBtn">↻ Сбросить</button>
+        </div>
+        <div id="quiz-result-banner" class="quiz-result-banner"></div>
+        <div id="quiz-container"></div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button type="button" class="btn btn-primary" onclick="gradeQuiz()" data-i18n="quizCheckBtn">✓ Проверить тест</button>
+          <button type="button" class="btn" onclick="resetQuiz()" data-i18n="quizResetBtn">↻ Сбросить</button>
+          <button type="button" class="btn btn-outline-primary" onclick="switchTab(5)" data-i18n="goToReportBtn">Перейти к отчету →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 5: REPORT & SUBMISSION (WITH FULL QUIZ Q&A BREAKDOWN IN EXPORT)
+         ====================================================================== -->
+    <section id="tab-5" class="tab-panel">
+      <div class="card">
+        <span class="section-tag" data-i18n="repTag">Итоговый отчет • Защита портфолио</span>
+        <h2 data-i18n="repTitle">Отчет по лабораторной работе 35–36</h2>
+        <p data-i18n="repIntro">
+          При скачивании отчёта (.html) или копировании текста внутрь автоматически добавляются все 10 вопросов теста, ваши выбранные ответы и полный разбор!
+        </p>
+
+        <div class="grid-3" style="margin-bottom:18px;">
+          <div class="summary-card">
+            <div class="stat-label">Квест 35 (Киберзащита)</div>
+            <div class="stat-value" id="rep-q35" style="color:var(--primary);">0 / 3</div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label">Квест 36 (Аврал HelpDesk)</div>
+            <div class="stat-value" id="rep-q36" style="color:var(--secondary);">0 / 3</div>
+          </div>
+          <div class="summary-card">
+            <div class="stat-label">Тест (10) &amp; XP / ❤️</div>
+            <div class="stat-value" id="rep-quiz" style="color:var(--emerald);">—</div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label class="form-label" for="stu-name" data-i18n="lblName">ФИО студента</label>
+            <input type="text" id="stu-name" class="form-input" oninput="saveReportFields()" placeholder="Иванов Иван Иванович">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="stu-group" data-i18n="lblGroup">Группа</label>
+            <input type="text" id="stu-group" class="form-input" oninput="saveReportFields()" placeholder="ИС-31">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="stu-date" data-i18n="lblDate">Дата выполнения</label>
+            <input type="date" id="stu-date" class="form-input" oninput="saveReportFields()">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ans-p35" data-i18n="lblAns35">Задание 35: Памятка для сотрудников офиса «5 признаков фишинга и вредоносных программ: когда срочно вызывать оператора ПО»</label>
+          <textarea id="ans-p35" class="form-textarea" oninput="saveReportFields()" placeholder="1. Поддельный адрес отправителя и срочное требование открыть вложение (.exe, .scr, архив с паролем)...&#10;2. Неожиданные окна UAC или отключение Защитника Windows..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ans-p36" data-i18n="lblAns36">Задание 36: Итоговый отчёт по кейсу HelpDesk и опись портфолио оператора ПО (чек-листы, скрипты автоматизации, отчёты СРС)</label>
+          <textarea id="ans-p36" class="form-textarea" oninput="saveReportFields()" placeholder="Кейс HelpDesk (3 сбоя): 1) Симптом -> Причина -> Решение -> Запись в KB...&#10;Состав итогового портфолио: 1. Чек-лист диагностики... 2. Скрипт бэкапа (.ps1/.bat)..."></textarea>
+        </div>
+
+        <div class="report-actions">
+          <button type="button" class="btn btn-primary" onclick="copyReportText()" data-i18n="btnCopyRep">📋 Скопировать текст (с разбором теста)</button>
+          <button type="button" class="btn btn-outline-primary" onclick="downloadReportHtml()" data-i18n="btnDlRep">⬇ Скачать отчет (.html с разбором теста)</button>
+          <button type="button" class="btn" onclick="window.print()" data-i18n="btnPrintRep">🖨 Печать / PDF</button>
+        </div>
+
+        <div class="callout warning no-print" style="margin-top:18px; margin-bottom:0;">
+          <div class="callout-title" data-i18n="iosTipTitle">📱 Памятка для iPhone (Safari): сохранение в PDF</div>
+          <p data-i18n="iosTipText" style="margin-bottom:0; font-size:0.9rem;">
+            Нажмите <strong>«Печать / PDF»</strong> (или <strong>Поделиться → Напечатать</strong>). Разведите двумя пальцами миниатюру страницы — она станет PDF. Затем <strong>Поделиться → Сохранить в Файлы</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script id="spo-main-script">
+    'use strict';
+
+    const KEY_LANG = 'spo_portal_lang';
+    const KEY_THEME = 'spo_portal_theme';
+    const KEY_REPORT = 'spo_lab35_36_report';
+
+    let currentLang = 'ru';
+    let currentTheme = 'dark';
+    try {
+      currentLang = localStorage.getItem(KEY_LANG) === 'kz' ? 'kz' : 'ru';
+      currentTheme = localStorage.getItem(KEY_THEME) === 'light' ? 'light' : 'dark';
+    } catch (e) {}
+
+    let lives = 3;
+    let quizScore = null;
+    let quizGraded = false;
+
+    const I18N = {
+      ru: {
+        backLink: '← Все лабы', courseBadge: 'СПО • Пары 35–36 (Финал)', downloadHtmlBtn: '⬇ Скачать .html',
+        portalTitle: 'Лабораторная работа 35–36: Антивирусная защита, Гигиена и HelpDesk',
+        portalSubtitle: 'Финальный модуль СПО • Геймифицированный практикум (Жизни ❤️❤️❤️ + Разбор теста)',
+        tab1: '1. Лекция + Факты', tab2: '2. Пара 35 (Киберзащита)', tab3: '3. Пара 36 (Аврал HelpDesk)', tab4: '4. Блиц-тест (10)', tab5: '5. Отчет и Портфолио',
+        achSec: '🛡️ Офицер защиты', achHd: '🎧 Герой HelpDesk', achFlawless: '💎 Без ошибок', achQuiz: '🏆 Выпускник СПО',
+
+        p35Tag: 'Пара 35 • 2 часа', p35Title: 'Антивирусная профилактика, встроенная защита ОС и базовая цифровая гигиена оператора',
+        p35AnT: '🧬 Аналогия: «Иммунитет организма и санитарный контроль на входе»',
+        p35AnD: 'Встроенная защита Windows работает как многоуровневый иммунитет: Защитник Windows (проактивная защита и карантин), UAC (контроль учётных записей) и Брандмауэр (wf.msc — контроль портов). Подозрительный файл проверяют без запуска через Get-FileHash (SHA256) и VirusTotal!',
+        f35_1_t: '💡 Факт: Эффект лавины в SHA-256', f35_1_d: 'Если изменить в файле размером 2 ГБ хотя бы один бит, его хэш-сумма SHA-256 изменится до неузнаваемости. Так отличают оригинал от трояна!',
+        f35_2_t: '💡 Факт: Почему UAC нельзя отключать', f35_2_d: 'Окно UAC останавливает 80% вирусов-шифровальщиков, которые пытаются молча получить права администратора.',
+        f35_3_t: '💡 Факт: Карантин безопаснее удаления', f35_3_d: 'Карантин шифрует и изолирует подозрительный файл, не давая ему запуститься. При ложном срабатывании файл легко восстановить.',
+
+        p36Tag: 'Пара 36 • Итоговая деловая игра • 2 часа', p36Title: 'Итоговая командная ролевая игра «Служба техподдержки (HelpDesk)» и защита кейсов',
+        p36AnT: '🎧 Брифинг руководителя ИТ-отдела: правила 1-й и 2-й линии поддержки',
+        p36AnD: 'Профессиональная техподдержка работает по регламенту: SLA (срок реакции и решения), вежливая коммуникация, локализация симптомов, чтение логов, устранение корневой причины и фиксация решения в Базе знаний (KB).',
+        thLine: 'Линия / Этап HelpDesk', thRole: 'Задачи оператора', thTools: 'Главные инструменты курса СПО',
+        f36_1_t: '💡 Факт: Правило 80/20 в HelpDesk', f36_1_d: 'До 80% обращений закрываются типовыми чек-листами 1-й линии: Spooler, очистка DNS, права NTFS, %TEMP% и автозагрузка.',
+        f36_2_t: '💡 Факт: Зачем нужна База знаний (KB)', f36_2_d: 'Зафиксированное решение позволяет любому коллеге в следующий раз закрыть такой же сбой за 2 минуты вместо 2 часов.',
+        f36_3_t: '💡 Факт: SLA измеряется в минутах', f36_3_d: 'Критический инцидент P1 (простой кассы или 1С) требует реакции за 15 минут. Чёткое распределение ролей в смене — ключ к успеху.',
+
+        q35Tag: 'Аудит безопасности • Пара 35 (+300 XP)', q35Title: 'Защита рабочего места: SHA-256, Брандмауэр и Автозагрузка (3 задания)',
+        q35d1: 'На почту пришёл архив Счет_оплата.exe. Как безопасно проверить его, НЕ запуская?',
+        q35b1no: 'Запустить от имени Администратора (-1 ❤️)',
+        q35d2: 'Брандмауэр блокирует порт 1541 для легального сервера 1С. Как правильно открыть доступ?',
+        q35b2ok: 'Создать правило в wf.msc только для порта 1541', q35b2no: 'Полностью отключить Брандмауэр и Защитник (-1 ❤️)',
+        q35d3: 'В автозагрузке найдена запись без подписи: C:\\Users\\...\\Temp\\svchost_upd.exe. Действие?',
+        q35b3ok: 'Отключить в Autoruns, проверить хэш и просканировать Defender', q35b3no: 'Добавить папку Temp в исключения антивируса (-1 ❤️)',
+        cli35Title: '⌨️ Команды аудита безопасности (Defender / wf.msc / Get-FileHash) для Пары 35',
+
+        q36Tag: 'Деловая игра «Аврал в HelpDesk» • Пара 36 (+300 XP)', q36Title: '3 горячих тикета на смену: почини сбои в рамках SLA! (3 задания)',
+        q36d1: '«Принтер завис, очередь печати не очищается, горит сдача отчёта!» Ваши действия?',
+        q36b1ok: 'net stop spooler → очистить PRINTERS → net start spooler', q36b1no: 'Переустановить Windows на ПК бухгалтера (-1 ❤️)',
+        q36d2: '«Новый сотрудник в группе Кадры (Allow) не может открыть папку — у него стоит Deny из группы Стажёры!»',
+        q36b2ok: 'Убрать пользователя из «Стажёры» (снять конфликт Deny > Allow)', q36b2no: 'Выдать Everyone Полный доступ на всю папку (-1 ❤️)',
+        q36d3: '«ПК грузится 4 минуты, на диске C: осталось 300 МБ, Event ID 1000 сыпет ошибками!»',
+        q36b3ok: 'WizTree + cleanmgr/DISM + аудит автозагрузки + запись в KB', q36b3no: 'Удалить вручную C:\\Windows\\WinSxS (-1 ❤️)',
+        cli36Title: '⌨️ Финальная шпаргалка оператора HelpDesk (экспресс-набор команд)',
+
+        progLbl: 'Выполнено:', btnReset: '↻ Сбросить',
+        quizTag: 'Финальный блиц-контроль • 10 вопросов (+400 XP)', quizTitle: 'Тест по парам 35 и 36 (Кибербезопасность, Гигиена и HelpDesk)',
+        quizCheckBtn: '✓ Проверить тест', quizResetBtn: '↻ Сбросить', goToReportBtn: 'Перейти к отчету →',
+
+        repTag: 'Итоговый отчет • Защита портфолио', repTitle: 'Отчет по лабораторной работе 35–36',
+        repIntro: 'При скачивании отчёта (.html) или копировании текста внутрь автоматически добавляются все 10 вопросов теста, ваши выбранные ответы и полный разбор!',
+        lblName: 'ФИО студента', lblGroup: 'Группа', lblDate: 'Дата выполнения',
+        lblAns35: 'Задание 35: Памятка для сотрудников офиса «5 признаков фишинга и вредоносных программ: когда срочно вызывать оператора ПО»',
+        lblAns36: 'Задание 36: Итоговый отчёт по кейсу HelpDesk и опись портфолио оператора ПО (чек-листы, скрипты автоматизации, отчёты СРС)',
+        btnCopyRep: '📋 Скопировать текст (с разбором теста)', btnDlRep: '⬇ Скачать отчет (.html с разбором теста)', btnPrintRep: '🖨 Печать / PDF',
+        iosTipTitle: '📱 Памятка для iPhone (Safari): сохранение в PDF',
+        iosTipText: 'Нажмите «Печать / PDF» (или Поделиться → Напечатать). Разведите двумя пальцами миниатюру страницы — она станет PDF.',
+        copyBtn: 'Копировать', toastCopied: 'Скопировано!', toastPortalSaved: 'Файл spo_lab_35_36.html скачан!', toastRepSaved: 'Отчет (.html) с разбором теста скачан!'
+      },
+      kz: {
+        backLink: '← Барлық лабтар', courseBadge: 'ЖБҚ • 35–36 жұптар (Финал)', downloadHtmlBtn: '⬇ .html жүктеу',
+        portalTitle: 'Зертханалық жұмыс 35–36: Антивирустық қорғау, Гигиена және HelpDesk',
+        portalSubtitle: 'ЖБҚ қорытынды модулі • Геймификацияланған практикум (Өмірлер ❤️❤️❤️ + Тест талдауы)',
+        tab1: '1. Дәріс + Деректер', tab2: '2. 35-жұп (Киберқорғау)', tab3: '3. 36-жұп (HelpDesk ойыны)', tab4: '4. Блиц-тест (10)', tab5: '5. Есеп және Портфолио',
+        achSec: '🛡️ Қорғау офицері', achHd: '🎧 HelpDesk батыры', achFlawless: '💎 Қатесіз өтті', achQuiz: '🏆 ЖБҚ түлегі',
+
+        p35Tag: '35-жұп • 2 сағат', p35Title: 'Антивирустық профилактика, ОЖ кіріктірілген қорғанысы және цифрлық гигиена',
+        p35AnT: '🧬 Аналогия: «Ағза иммунитеті және кіреберістегі санитарлық бақылау»',
+        p35AnD: 'Windows қорғанысы көп деңгейлі: Windows Defender (проактивті қорғаныс және карантин), UAC және Брандмауэр (wf.msc). Күдікті файлды іске қоспай Get-FileHash (SHA256) және VirusTotal арқылы тексереді!',
+        f35_1_t: '💡 Дерек: SHA-256 көшкін эффектісі', f35_1_d: '2 ГБ файлда бір ғана бит өзгерсе, оның SHA-256 хэші толық өзгереді. Осылайша түпнұсқаны трояннан ажыратады!',
+        f35_2_t: '💡 Дерек: UAC-ты неге өшіруге болмайды', f35_2_d: 'UAC терезесі әкімші құқығын жасырын алуға тырысатын шифрлаушы вирустардың 80%-ын тоқтатады.',
+        f35_3_t: '💡 Дерек: Карантин өшіруден қауіпсіз', f35_3_d: 'Карантин күдікті файлды оқшаулайды. Егер қате дабыл болса, файлды оңай қайтаруға болады.',
+
+        p36Tag: '36-жұп • Қорытынды іскерлік ойын • 2 сағат', p36Title: '«Техникалық қолдау қызметі (HelpDesk)» командалық рөлдік ойыны және кейстерді қорғау',
+        p36AnT: '🎧 ИТ-бөлім басшысының брифингі: 1-ші және 2-ші желі ережелері',
+        p36AnD: 'Кәсіби техқолдау регламентпен істейді: SLA (жауап беру және шешу мерзімі), сыпайы қарым-қатынас, симптомдарды анықтау, лог оқу, негізгі себепті жою және Білім базасына (KB) жазу.',
+        thLine: 'HelpDesk желісі / кезеңі', thRole: 'Оператор міндеттері', thTools: 'ЖБҚ курсының басты құралдары',
+        f36_1_t: '💡 Дерек: HelpDesk-тегі 80/20 ережесі', f36_1_d: 'Өтініштердің 80%-ы 1-желінің типтік чек-парақтарымен жабылады: Spooler, DNS, NTFS, %TEMP% және автожүктелу.',
+        f36_2_t: '💡 Дерек: Білім базасы (KB) не үшін керек', f36_2_d: 'Жазылған шешім келесі жолы әріптесіңізге сол ақауды 2 сағаттың орнына 2 минутта шешуге көмектеседі.',
+        f36_3_t: '💡 Дерек: SLA минутпен өлшенеді', f36_3_d: 'P1 сыни инциденті (касса не 1С тоқтауы) 15 минутта әрекет етуді талап етеді.',
+
+        q35Tag: 'Қауіпсіздік аудиті • 35-жұп (+300 XP)', q35Title: 'Жұмыс орнын қорғау: SHA-256, Брандмауэр және Автожүктелу (3 тапсырма)',
+        q35d1: 'Поштаға Счет_оплата.exe келді. Оны іске қоспай қалай қауіпсіз тексереміз?',
+        q35b1no: 'Әкімші атынан іске қосу (-1 ❤️)',
+        q35d2: 'Брандмауэр заңды 1С серверінің 1541 портын бұғаттап тұр. Қалай дұрыс ашамыз?',
+        q35b2ok: 'wf.msc ішінде тек 1541 портына ереже құру', q35b2no: 'Брандмауэр мен Defender-ді толық өшіру (-1 ❤️)',
+        q35d3: 'Автожүктелуде қолтаңбасыз Temp\\svchost_upd.exe табылды. Әрекетіңіз?',
+        q35b3ok: 'Autoruns-та өшіріп, хэш тексеріп, Defender-мен сканерлеу', q35b3no: 'Temp қалтасын антивирус ерекшелігіне қосу (-1 ❤️)',
+        cli35Title: '⌨️ Қауіпсіздік аудиті командалары (Defender / wf.msc / Get-FileHash) — 35-жұп',
+
+        q36Tag: '«HelpDesk авралы» ойыны • 36-жұп (+300 XP)', q36Title: 'Ауысымдағы 3 шұғыл тикет: SLA бойынша ақауларды жөнде! (3 тапсырма)',
+        q36d1: '«Принтер қатып қалды, басып шығару кезегі тазармайды!» Не істейсіз?',
+        q36b1ok: 'net stop spooler → PRINTERS тазарту → net start spooler', q36b1no: 'Бухгалтер ДК-сіне Windows қайта орнату (-1 ❤️)',
+        q36d2: '«Жаңа қызметкер Кадрлар (Allow) тобында, бірақ Тағылымгерлер (Deny) кесірінен қалтаны аша алмайды!»',
+        q36b2ok: 'Пайдаланушыны «Тағылымгерлер» тобынан шығару (Deny > Allow)', q36b2no: 'Everyone тобына толық құқық беру (-1 ❤️)',
+        q36d3: '«ДК 4 минут жүктеледі, C: дискісінде 300 МБ қалды, Event ID 1000 қателері шығуда!»',
+        q36b3ok: 'WizTree + cleanmgr/DISM + автожүктелу аудиті + KB жазбасы', q36b3no: 'C:\\Windows\\WinSxS қолмен өшіру (-1 ❤️)',
+        cli36Title: '⌨️ HelpDesk операторының қорытынды шпаргалкасы',
+
+        progLbl: 'Орындалды:', btnReset: '↻ Қайта бастау',
+        quizTag: 'Қорытынды блиц-бақылау • 10 сұрақ (+400 XP)', quizTitle: '35 және 36-жұптар бойынша тест (Киберқауіпсіздік, Гигиена және HelpDesk)',
+        quizCheckBtn: '✓ Тестті тексеру', quizResetBtn: '↻ Қайта бастау', goToReportBtn: 'Есепке өту →',
+
+        repTag: 'Қорытынды есеп • Портфолио қорғау', repTitle: '35–36 зертханалық жұмыс бойынша есеп',
+        repIntro: 'Есепті (.html) жүктегенде немесе көшіргенде ішіне барлық 10 тест сұрағы, сіздің жауаптарыңыз және толық талдау автоматты түрде қосылады!',
+        lblName: 'Студенттің аты-жөні', lblGroup: 'Тобы', lblDate: 'Орындау күні',
+        lblAns35: '35-тапсырма: Кеңсе қызметкерлеріне арналған жаднама «Фишинг пен зиянды БҚ-ның 5 белгісі»',
+        lblAns36: '36-тапсырма: HelpDesk кейсі бойынша қорытынды есеп және ЖБҚ операторы портфолиосының тізімі',
+        btnCopyRep: '📋 Мәтінді көшіру (тест талдауымен)', btnDlRep: '⬇ Есепті жүктеу (.html тест талдауымен)', btnPrintRep: '🖨 Басып шығару / PDF',
+        iosTipTitle: '📱 iPhone (Safari) жаднамасы: PDF сақтау',
+        iosTipText: '«Басып шығару / PDF» басыңыз. Миниатюраны екі саусақпен созыңыз — ол PDF болады.',
+        copyBtn: 'Көшіру', toastCopied: 'Көшірілді!', toastPortalSaved: 'spo_lab_35_36.html жүктелді!', toastRepSaved: 'Тест талдауы бар есеп (.html) жүктелді!'
+      }
+    };
+
+    const HD_TABLE = [
+      { ru: ['1-я линия (L1)', 'Приём заявки, вежливый опрос, фиксация SLA, типовые поломки (печать, DNS, пароли, очистка)', 'services.msc, ipconfig, cleanmgr, Task Manager'], kz: ['1-желі (L1)', 'Өтініш қабылдау, SLA тіркеу, типтік ақаулар (баспа, DNS, тазарту)', 'services.msc, ipconfig, cleanmgr, Task Manager'] },
+      { ru: ['2-я линия (L2)', 'Глубокая диагностика логов, права NTFS, реестр, вирусы, реанимация ОС и дисков', 'eventvwr.msc, perfmon /rel, Autoruns, DISM/sfc, icacls'], kz: ['2-желі (L2)', 'Логтарды терең талдау, NTFS, реестр, вирустар, ОЖ емдеу', 'eventvwr.msc, perfmon /rel, Autoruns, DISM/sfc, icacls'] },
+      { ru: ['Закрытие (KB)', 'Проверка работы с пользователем, закрытие тикета и запись инструкции в Базу знаний', 'Тикет-система + База знаний (Knowledge Base)'], kz: ['Жабу (KB)', 'Пайдаланушымен тексеру, тикетті жабу және Білім базасына жазу', 'Тикет-жүйе + Білім базасы (Knowledge Base)'] }
+    ];
+
+    const TF_FACTS = [
+      { id: 'tf1', grp: 35, ans: true, ru: 'Командлет Get-FileHash позволяет получить SHA-256 файла и проверить его на VirusTotal, не запуская сам файл.', kz: 'Get-FileHash файлды іске қоспай-ақ оның SHA-256 хэшін алып, VirusTotal-да тексеруге мүмкіндік береді.', exRu: 'ПРАВДА! Проверка по хэшу абсолютно безопасна и не запускает вредоносный код.', exKz: 'ШЫНДЫҚ! Хэш арқылы тексеру 100% қауіпсіз.' },
+      { id: 'tf2', grp: 35, ans: false, ru: 'Если брандмауэр блокирует программу 1С, лучший способ — полностью отключить брандмауэр на всём ПК.', kz: 'Брандмауэр 1С-ті бұғаттаса, ең жақсы жол — бүкіл ДК-де брандмауэрді толық өшіру.', exRu: 'МИФ! Нужно добавить точечное разрешающее правило в wf.msc только для нужного порта/программы.', exKz: 'ЖАЛҒАН! wf.msc ішінде тек қажетті портқа ғана рұқсат ережесін қосу керек.' },
+      { id: 'tf3', grp: 35, ans: true, ru: 'Файл в карантине антивируса зашифрован и не может навредить системе, но его можно вернуть при ложном срабатывании.', kz: 'Антивирус карантиніндегі файл зиян тигізе алмайды, бірақ қате дабыл болса оны қайтаруға болады.', exRu: 'ПРАВДА! Поэтому карантин предпочтительнее безвозвратного удаления.', exKz: 'ШЫНДЫҚ! Сондықтан карантин тікелей өшіруден сенімдірек.' },
+      { id: 'tf4', grp: 36, ans: true, ru: 'SLA (Service Level Agreement) определяет максимальное время реакции и решения заявки в техподдержке.', kz: 'SLA (Service Level Agreement) техқолдауда өтінішке жауап беру және шешу уақытын белгілейді.', exRu: 'ПРАВДА! Нарушение SLA ведёт к простою бизнеса и штрафам ИТ-отдела.', exKz: 'ШЫНДЫҚ! SLA бұзу бизнес жұмысының тоқтауына әкеледі.' },
+      { id: 'tf5', grp: 36, ans: false, ru: 'После починки сложного сбоя оператор не должен ничего документировать — главное, что компьютер заработал.', kz: 'Күрделі ақауды жөндеген соң оператор ештеңе жазбауы тиіс — бастысы ДК істеп тұрса болды.', exRu: 'МИФ! Запись корневой причины и шагов решения в Базу знаний (KB) — обязательный финал тикета.', exKz: 'ЖАЛҒАН! Шешімді Білім базасына (KB) жазу міндетті.' },
+      { id: 'tf6', grp: 36, ans: true, ru: 'Грамотный оператор HelpDesk сначала локализует симптомы и проверяет логи, прежде чем менять настройки наугад.', kz: 'Сауатты HelpDesk операторы баптауды кездейсоқ өзгертпес бұрын симптомдар мен логтарды тексереді.', exRu: 'ПРАВДА! Системный подход экономит время и исключает поломку смежных служб.', exKz: 'ШЫНДЫҚ! Жүйелі диагностика уақыт үнемдейді.' }
+    ];
+    let tfState = {};
+
+    function renderTfCards() {
+      [35, 36].forEach(g => {
+        document.getElementById(`tf-grid-${g}`).innerHTML = TF_FACTS.filter(f => f.grp === g).map(f => {
+          const st = tfState[f.id];
+          const cls = st === 'ok' ? 'solved-ok' : (st === 'err' ? 'solved-err' : '');
+          return `
+            <div class="tf-card ${cls}">
+              <div class="tf-q">🎲 ${escapeHtml(currentLang === 'ru' ? f.ru : f.kz)}</div>
+              ${st ? `<div class="tf-res"><strong>${st === 'ok' ? '✅ +25 XP! ' : '❌ '}</strong>${escapeHtml(currentLang === 'ru' ? f.exRu : f.exKz)}</div>`
+                   : `<div class="tf-btns">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="answerTf('${f.id}', true)">👍 ${currentLang === 'ru' ? 'Верю' : 'Сенемін'}</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="answerTf('${f.id}', false)">👎 ${currentLang === 'ru' ? 'Не верю' : 'Сенбеймін'}</button>
+                      </div>`}
+            </div>
+          `;
+        }).join('');
+      });
+    }
+
+    function answerTf(id, choice) {
+      if (tfState[id]) return;
+      const f = TF_FACTS.find(x => x.id === id);
+      tfState[id] = (choice === f.ans) ? 'ok' : 'err';
+      if (tfState[id] === 'ok') showToast('✅ +25 XP!');
+      renderTfCards();
+      updateHudAndReport();
+    }
+
+    const CLI_35 = [
+      { cmd: 'Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureLastUpdated', ru: 'PowerShell: проверить статус Защитника Windows и актуальность антивирусных баз', kz: 'PowerShell: Windows Defender күйін және базалардың жаңартылуын тексеру' },
+      { cmd: 'Get-FileHash "C:\\Downloads\\suspicious.exe" -Algorithm SHA256', ru: 'PowerShell: вычислить SHA-256 хэш подозрительного файла для проверки в VirusTotal', kz: 'PowerShell: VirusTotal-да тексеру үшін күдікті файлдың SHA-256 хэшін алу' },
+      { cmd: 'wf.msc', ru: 'Windows: открыть оснастку «Брандмауэр Защитника Windows в режиме повышенной безопасности»', kz: 'Windows: кеңейтілген Брандмауэр оснасткасын ашу' }
+    ];
+
+    const CLI_36 = [
+      { cmd: 'net stop spooler && del /q /f /s C:\\Windows\\System32\\spool\\PRINTERS\\* && net start spooler', ru: 'HelpDesk (Тикет печати): мгновенный сброс зависшей очереди печати', kz: 'HelpDesk (Баспа тикеті): қатып қалған баспа кезегін лезде тазарту' },
+      { cmd: 'Get-CimInstance Win32_StartupCommand | Select-Object Name, Command, Location', ru: 'HelpDesk (Аудит старта): быстро просмотреть все программы в автозагрузке', kz: 'HelpDesk (Старт аудиті): автожүктелудегі барлық бағдарламаны көру' },
+      { cmd: 'perfmon /rel && eventvwr.msc && resmon.exe', ru: 'HelpDesk (Тройка диагностики): график стабильности, журналы событий и монитор ресурсов', kz: 'HelpDesk (Диагностика үштігі): тұрақтылық графигі, оқиғалар журналы және ресурстар мониторы' }
+    ];
+
+    let q35 = { m1: false, m2: false, m3: false, logs: [] };
+    let q36 = { m1: false, m2: false, m3: false, logs: [] };
+
+    function loseLife(msgRu, msgKz) {
+      if (lives > 0) lives--;
+      showToast((currentLang === 'ru' ? '💔 -1 жизнь! ' : '💔 -1 өмір! ') + (currentLang === 'ru' ? msgRu : msgKz));
+      updateHudAndReport();
+    }
+
+    function pushLog(obj, ru, kz, type) {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      obj.logs.unshift({ ts, ru, kz, type });
+    }
+
+    function act35(num, ok) {
+      if (ok) { q35[`m${num}`] = true; pushLog(q35, `✅ +100 XP! Аудит безопасности (${num}) выполнен верно!`, `✅ +100 XP! Қауіпсіздік аудиті (${num}) дұрыс орындалды!`, 'ok'); showToast('✅ +100 XP!'); }
+      else { loseLife('Критическая ошибка кибербезопасности!', 'Киберқауіпсіздіктің сыни қатесі!'); pushLog(q35, `💔 ОШИБКА (-1 ❤️) в задании ${num}!`, `💔 ҚАТЕ (-1 ❤️) ${num}-тапсырмада!`, 'err'); }
+      renderQuests();
+    }
+
+    function act36(num, ok) {
+      if (ok) { q36[`m${num}`] = true; pushLog(q36, `✅ +100 XP! Тикет #10${num} закрыт в рамках SLA и записан в KB!`, `✅ +100 XP! #10${num} тикеті SLA бойынша жабылды!`, 'ok'); showToast('✅ +100 XP! Тикет закрыт!'); }
+      else { loseLife('Нарушение SLA и регламента HelpDesk!', 'SLA және HelpDesk регламенті бұзылды!'); pushLog(q36, `💔 ОШИБКА (-1 ❤️) по тикету #10${num}!`, `💔 ҚАТЕ (-1 ❤️) #10${num} тикетінде!`, 'err'); }
+      renderQuests();
+    }
+
+    function renderQuests() {
+      const upd = (obj, prefix, conId) => {
+        const c = [obj.m1, obj.m2, obj.m3].filter(Boolean).length;
+        document.getElementById(`${prefix}-cnt`).textContent = `${c} / 3`;
+        document.getElementById(`${prefix}-fill`).style.width = `${(c / 3) * 100}%`;
+        [1, 2, 3].forEach(i => {
+          const b = document.getElementById(`${prefix}-b${i}`);
+          b.textContent = obj[`m${i}`] ? 'Закрыт ✓' : (currentLang === 'ru' ? 'В работе' : 'Жұмыста');
+          b.className = obj[`m${i}`] ? 'status-badge status-ok' : 'status-badge status-warn';
+        });
+        document.getElementById(conId).innerHTML = obj.logs.length
+          ? obj.logs.map(l => `<div class="log-line log-${l.type}">[${l.ts}] ${currentLang === 'ru' ? l.ru : l.kz}</div>`).join('')
+          : `<div class="log-line log-info">[helpdesk] ${currentLang === 'ru' ? 'Выберите правильное инженерное решение без потери жизней!' : 'Өмір жоғалтпай дұрыс инженерлік шешімді таңдаңыз!'}</div>`;
+      };
+      upd(q35, 'q35', 'con-35');
+      upd(q36, 'q36', 'con-36');
+      updateHudAndReport();
+    }
+
+    function resetQ35() { q35 = { m1: false, m2: false, m3: false, logs: [] }; lives = 3; renderQuests(); }
+    function resetQ36() { q36 = { m1: false, m2: false, m3: false, logs: [] }; lives = 3; renderQuests(); }
+
+    /* BLITZ QUIZ: 10 QUESTIONS (+400 XP) */
+    const QUIZ_DATA = [
+      { correct: 2, ru: { q: '1. Какой командлет PowerShell позволяет вычислить контрольную сумму (SHA-256) файла для безопасной проверки в VirusTotal?', opts: ['Stop-Process', 'Clear-Host', 'Get-FileHash', 'Remove-Item'], expl: 'Get-FileHash вычисляет криптографический хэш файла без его запуска.' }, kz: { q: '1. Файлды VirusTotal-да қауіпсіз тексеру үшін SHA-256 бақылау сомасын қай PowerShell командлеті есептейді?', opts: ['Stop-Process', 'Clear-Host', 'Get-FileHash', 'Remove-Item'], expl: 'Get-FileHash файлды іске қоспай-ақ хэшін есептейді.' } },
+      { correct: 0, ru: { q: '2. Какая оснастка открывает Брандмауэр Защитника Windows в режиме повышенной безопасности для настройки правил портов?', opts: ['wf.msc', 'diskmgmt.msc', 'taskschd.msc', 'devmgmt.msc'], expl: 'wf.msc (Windows Firewall) управляет входящими и исходящими правилами для портов и программ.' }, kz: { q: '2. Порт ережелерін баптау үшін Windows Брандмауэрін қай оснастка ашады?', opts: ['wf.msc', 'diskmgmt.msc', 'taskschd.msc', 'devmgmt.msc'], expl: 'wf.msc кіріс және шығыс желілік ережелерді басқарады.' } },
+      { correct: 3, ru: { q: '3. Зачем в Windows нужен механизм UAC (Контроль учётных записей)?', opts: ['Для ускорения видеокарты', 'Для сжатия дисков', 'Для настройки принтера', 'Чтобы предотвратить скрытое повышение привилегий вредоносными программами без ведома пользователя'], expl: 'UAC запрашивает явное подтверждение перед любыми системными изменениями с правами администратора.' }, kz: { q: '3. Windows-та UAC (Тіркелгілерді бақылау) механизмі не үшін қажет?', opts: ['Видеокартаны үдету үшін', 'Дискіні сығу үшін', 'Принтер баптау үшін', 'Зиянды бағдарламалардың пайдаланушы рұқсатынсыз әкімші құқығын алуына жол бермеу үшін'], expl: 'UAC жүйелік өзгерістер алдында растау сұрайды.' } },
+      { correct: 1, ru: { q: '4. Что делает антивирус, помещая подозрительный файл в Карантин?', opts: ['Отправляет файл всем контактам', 'Изолирует и шифрует файл, блокируя его запуск, с возможностью восстановления при ложном срабатывании', 'Запускает файл в автозагрузке', 'Форматирует диск C:'], expl: 'Карантин обезвреживает файл, но оставляет шанс вернуть его, если это была легальная программа.' }, kz: { q: '4. Антивирус күдікті файлды Карантинге салғанда не істейді?', opts: ['Барлық контактіге жібереді', 'Файлды іске қосудан бұғаттап оқшаулайды, қате дабыл болса қайтаруға болады', 'Автожүктелуге қосады', 'C: дискісін пішімдейді'], expl: 'Карантин файлды залалсыздандырады және қауіпсіз сақтайды.' } },
+      { correct: 0, ru: { q: '5. Какой из признаков явно указывает на возможное фишинговое письмо или вредоносное вложение?', opts: ['Поддельный домен отправителя, паника («Срочно оплатите!») и вложение .exe / .scr / архив с паролем', 'Официальное письмо от коллеги с внутренним документом .txt', 'Уведомление о плановом обновлении от ИТ-отдела', 'Обычный календарь на стене'], expl: 'Фишинг всегда давит на срочность и маскирует исполняемые файлы под документы.' }, kz: { q: '5. Қай белгі фишингтік хатты немесе зиянды тіркемені нақты көрсетеді?', opts: ['Жалған жіберуші домені, асықтыру («Шұғыл төлеңіз!») және .exe / .scr тіркемесі', 'Әріптестің ресми .txt құжаты', 'ИТ-бөлімнің жоспарлы хабарламасы', 'Қабырғадағы күнтізбе'], expl: 'Фишинг әрдайым асықтырып, зиянды файлды құжат ретінде бүркемелейді.' } },
+      { correct: 2, ru: { q: '6. Что означает термин SLA (Service Level Agreement) в работе службы техподдержки HelpDesk?', opts: ['Название антивируса', 'Тип оперативной памяти', 'Соглашение об уровне сервиса: гарантированные сроки реакции и решения инцидентов', 'Команда форматирования'], expl: 'SLA задаёт чёткие временные рамки обработки заявок разного приоритета.' }, kz: { q: '6. HelpDesk техқолдау жұмысындағы SLA (Service Level Agreement) термині нені білдіреді?', opts: ['Антивирус атауы', 'ОЗУ түрі', 'Қызмет көрсету деңгейі туралы келісім: өтінішке жауап беру және шешу мерзімдері', 'Пішімдеу командасы'], expl: 'SLA өтініштерді өңдеудің кепілді уақыт шеңберін белгілейді.' } },
+      { correct: 3, ru: { q: '7. Каков правильный алгоритм действий оператора HelpDesk при поступлении жалобы «У меня ничего не работает!»?', opts: ['Сразу переустановить ОС', 'Обвинить пользователя', 'Закрыть тикет без ответа', 'Вежливо уточнить симптомы, локализовать проблему, проверить логи, устранить причину и записать решение в KB'], expl: 'Профессиональный цикл HelpDesk: коммуникация → диагностика → устранение корневой причины → документация.' }, kz: { q: '7. «Менде ештеңе істемейді!» деген шағым түскенде HelpDesk операторының дұрыс алгоритмі қандай?', opts: ['Бірден ОЖ қайта орнату', 'Пайдаланушыны кінәлау', 'Жауапсыз жабу', 'Сыпайы сұрастырып, симптомдар мен логты тексеріп, себебін жойып, KB-ға жазу'], expl: 'Кәсіби цикл: байланыс → диагностика → шешу → құжаттау.' } },
+      { correct: 1, ru: { q: '8. Зачем инженеры HelpDesk ведут внутреннюю Базу знаний (Knowledge Base / KB)?', opts: ['Чтобы хранить там фильмы', 'Чтобы фиксировать проверенные решения сбоев и ускорять закрытие повторных заявок всей командой', 'Чтобы занимать место на сервере', 'Чтобы скрывать ошибки'], expl: 'База знаний превращает личный опыт одного оператора в общий актив всего ИТ-отдела.' }, kz: { q: '8. HelpDesk инженерлері ішкі Білім базасын (Knowledge Base / KB) не үшін жүргізеді?', opts: ['Фильм сақтау үшін', 'Тексерілген шешімдерді тіркеп, қайталанатын өтініштерді жылдам жабу үшін', 'Серверде орын алу үшін', 'Қателерді жасыру үшін'], expl: 'Білім базасы бүкіл ИТ-бөлімнің жұмысын жылдамдатады.' } },
+      { correct: 2, ru: { q: '9. Как быстро починить зависшую очередь печати на компьютере бухгалтера без перезагрузки ПК?', opts: ['Удалить системный диск', 'Отключить монитор', 'Остановить службу Spooler, очистить папку System32\\spool\\PRINTERS и запустить Spooler обратно', 'Сменить обои рабочего стола'], expl: 'Перезапуск диспетчера печати с очисткой застрявших заданий решает проблему за 30 секунд.' }, kz: { q: '9. ДК-ні қайта жүктемей-ақ бухгалтер компьютеріндегі қатып қалған баспа кезегін қалай тез жөндейді?', opts: ['Жүйелік дискіні өшіру', 'Мониторды өшіру', 'Spooler қызметін тоқтатып, PRINTERS қалтасын тазартып, Spooler-ді қайта қосу', 'Тұсқағазды ауыстыру'], expl: 'Spooler-ді қайта қосу және кезекті тазарту мәселені 30 секундта шешеді.' } },
+      { correct: 1, ru: { q: '10. Что должен включать итоговый профессиональный портфель (портфолио) оператора системного ПО?', opts: ['Только ссылки на соцсети', 'Сборник проверенных чек-листов диагностики, скрипты автоматизации (.bat/.ps1) и отчёты по лабораторным работам', 'Пустую папку на рабочем столе', 'Список компьютерных игр'], expl: 'Готовые чек-листы и скрипты — реальный рабочий инструмент оператора на производстве.' }, kz: { q: '10. Жүйелік БҚ операторының қорытынды портфолиосына не кіруі тиіс?', opts: ['Тек әлеуметтік желі сілтемелері', 'Диагностика чек-парақтары, автоматтандыру скрипттері (.bat/.ps1) және зертханалық есептер', 'Бос қалта', 'Ойындар тізімі'], expl: 'Дайын чек-парақтар мен скрипттер — оператордың нақты жұмыс құралы.' } }
+    ];
+
+    let userAnswers = new Array(QUIZ_DATA.length).fill(null);
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      const letters = ['A', 'B', 'C', 'D'];
+      container.innerHTML = QUIZ_DATA.map((item, qIdx) => {
+        const d = item[currentLang];
+        return `
+          <div class="quiz-item">
+            <div class="quiz-q">${escapeHtml(d.q)}</div>
+            <div class="quiz-options">
+              ${d.opts.map((opt, oIdx) => {
+                let cls = '';
+                if (quizGraded) {
+                  if (oIdx === item.correct) cls = 'is-correct';
+                  else if (userAnswers[qIdx] === oIdx && oIdx !== item.correct) cls = 'is-wrong';
+                }
+                const checked = userAnswers[qIdx] === oIdx ? 'checked' : '';
+                return `<label class="quiz-opt ${cls}"><input type="radio" name="q_${qIdx}" value="${oIdx}" ${checked} onchange="selectQuizAnswer(${qIdx}, ${oIdx})"><span><strong>${letters[oIdx]}.</strong> ${escapeHtml(opt)}</span></label>`;
+              }).join('')}
+            </div>
+            <div class="quiz-expl ${quizGraded ? 'show' : ''}">${escapeHtml(d.expl)}</div>
+          </div>
+        `;
+      }).join('');
+      renderQuizBanner();
+    }
+
+    function selectQuizAnswer(qIdx, oIdx) {
+      userAnswers[qIdx] = oIdx;
+      if (quizGraded) { quizGraded = false; renderQuiz(); }
+    }
+
+    function gradeQuiz() {
+      let correct = 0;
+      QUIZ_DATA.forEach((item, idx) => { if (userAnswers[idx] === item.correct) correct++; });
+      quizGraded = true;
+      quizScore = { correct, total: QUIZ_DATA.length };
+      renderQuiz();
+      updateHudAndReport();
+      document.getElementById('quiz-result-banner').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderQuizBanner() {
+      const b = document.getElementById('quiz-result-banner');
+      if (!quizGraded || !quizScore) { b.classList.remove('show'); return; }
+      const pct = Math.round((quizScore.correct / quizScore.total) * 100);
+      b.innerHTML = `<strong>🎯 ${currentLang === 'ru'
+        ? `Результат финального блиц-теста: ${quizScore.correct} / ${quizScore.total} (${pct}%) • +${quizScore.correct * 40} XP! Все ответы и разбор добавятся в скачиваемый отчёт.`
+        : `Қорытынды блиц-тест нәтижесі: ${quizScore.correct} / ${quizScore.total} (${pct}%) • +${quizScore.correct * 40} XP! Барлық жауап пен талдау есепке қосылады.`
+      }</strong>`;
+      b.classList.add('show');
+    }
+
+    function resetQuiz() {
+      userAnswers = new Array(QUIZ_DATA.length).fill(null);
+      quizGraded = false;
+      quizScore = null;
+      renderQuiz();
+      updateHudAndReport();
+    }
+
+    function updateHudAndReport() {
+      const c35 = [q35.m1, q35.m2, q35.m3].filter(Boolean).length;
+      const c36 = [q36.m1, q36.m2, q36.m3].filter(Boolean).length;
+      const tfXp = Object.values(tfState).filter(v => v === 'ok').length * 25;
+      const qXp = quizScore ? quizScore.correct * 40 : 0;
+      const xp = (c35 + c36) * 100 + tfXp + qXp;
+
+      let rankRu = 'Стажёр HelpDesk', rankKz = 'HelpDesk тағылымгері', icon = '🛡️';
+      if (xp >= 1000) { rankRu = 'Руководитель ИТ-отдела (Легенда)'; rankKz = 'ИТ-бөлім басшысы (Аңыз)'; icon = '👑'; }
+      else if (xp >= 650) { rankRu = 'Старший инженер L2'; rankKz = 'Аға инженер L2'; icon = '⚡'; }
+      else if (xp >= 300) { rankRu = 'Оператор L1'; rankKz = 'L1 операторы'; icon = '🎧'; }
+
+      const hearts = '❤️'.repeat(lives) + '🖤'.repeat(3 - lives);
+      document.getElementById('hud-avatar').textContent = icon;
+      document.getElementById('hud-rank-name').textContent = currentLang === 'ru' ? rankRu : rankKz;
+      document.getElementById('hud-lives').textContent = hearts;
+      document.getElementById('hud-xp-txt').textContent = `${xp} / 1150 XP`;
+      document.getElementById('hud-xp-fill').style.width = `${Math.min(100, (xp / 1150) * 100)}%`;
+
+      document.getElementById('ach-sec').classList.toggle('unlocked', c35 === 3);
+      document.getElementById('ach-hd').classList.toggle('unlocked', c36 === 3);
+      document.getElementById('ach-flawless').classList.toggle('unlocked', c35 === 3 && c36 === 3 && lives === 3);
+      document.getElementById('ach-quiz').classList.toggle('unlocked', !!(quizScore && quizScore.correct >= 8));
+
+      document.getElementById('rep-q35').textContent = `${c35} / 3`;
+      document.getElementById('rep-q36').textContent = `${c36} / 3`;
+      document.getElementById('rep-quiz').textContent = quizScore
+        ? `${quizScore.correct}/${quizScore.total} • ${xp} XP • ${hearts}`
+        : `— • ${xp} XP • ${hearts}`;
+    }
+
+    function renderTablesAndCli() {
+      document.getElementById('hd-tbody').innerHTML = HD_TABLE.map(r => {
+        const cols = r[currentLang];
+        return `<tr><td><strong>${cols[0]}</strong></td><td>${cols[1]}</td><td><code>${cols[2]}</code></td></tr>`;
+      }).join('');
+
+      const renderList = (id, list) => {
+        const el = document.getElementById(id);
+        el.innerHTML = list.map(item => `
+          <div class="cmd-item">
+            <div class="cmd-info">
+              <div class="cmd-code">${escapeHtml(item.cmd)}</div>
+              <div class="cmd-desc">${escapeHtml(item[currentLang])}</div>
+            </div>
+            <button type="button" class="btn-copy">📋 ${I18N[currentLang].copyBtn}</button>
+          </div>
+        `).join('');
+        el.querySelectorAll('.btn-copy').forEach((btn, idx) => { btn.onclick = () => copyText(list[idx].cmd); });
+      };
+      renderList('cli-list-35', CLI_35);
+      renderList('cli-list-36', CLI_36);
+    }
+
+    function copyText(str) {
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = str; ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.fontSize = '16px';
+        document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, str.length);
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast(I18N[currentLang].toastCopied);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).then(() => showToast(I18N[currentLang].toastCopied), fallback);
+      } else { fallback(); }
+    }
+
+    function saveReportFields() {
+      const data = {
+        name: document.getElementById('stu-name').value,
+        group: document.getElementById('stu-group').value,
+        date: document.getElementById('stu-date').value,
+        ans35: document.getElementById('ans-p35').value,
+        ans36: document.getElementById('ans-p36').value
+      };
+      try { localStorage.setItem(KEY_REPORT, JSON.stringify(data)); } catch (e) {}
+    }
+
+    function loadReportFields() {
+      const today = new Date().toISOString().split('T')[0];
+      try {
+        const raw = localStorage.getItem(KEY_REPORT);
+        if (raw) {
+          const d = JSON.parse(raw);
+          document.getElementById('stu-name').value = d.name || '';
+          document.getElementById('stu-group').value = d.group || '';
+          document.getElementById('stu-date').value = d.date || today;
+          document.getElementById('ans-p35').value = d.ans35 || '';
+          document.getElementById('ans-p36').value = d.ans36 || '';
+          return;
+        }
+      } catch (e) {}
+      document.getElementById('stu-date').value = today;
+    }
+
+    function buildQuizBreakdownText() {
+      const letters = ['A', 'B', 'C', 'D'];
+      return QUIZ_DATA.map((item, idx) => {
+        const d = item[currentLang];
+        const u = userAnswers[idx];
+        const uStr = u === null ? (currentLang === 'ru' ? 'Не отвечено' : 'Жауап берілмеген') : `${letters[u]}. ${d.opts[u]}`;
+        const cStr = `${letters[item.correct]}. ${d.opts[item.correct]}`;
+        const status = u === null ? '⬜' : (u === item.correct ? '✅ Верно' : '❌ Ошибка');
+        return `${d.q}\n  Ваш ответ: ${uStr} (${status})\n  Правильный ответ: ${cStr}\n  Разбор: ${d.expl}`;
+      }).join('\n\n');
+    }
+
+    function buildQuizBreakdownHtml() {
+      const letters = ['A', 'B', 'C', 'D'];
+      return QUIZ_DATA.map((item, idx) => {
+        const d = item[currentLang];
+        const u = userAnswers[idx];
+        const isRight = u === item.correct;
+        const uStr = u === null
+          ? (currentLang === 'ru' ? 'Не отвечено' : 'Жауап берілмеген')
+          : `${letters[u]}. ${escapeHtml(d.opts[u])}`;
+        const cStr = `${letters[item.correct]}. ${escapeHtml(d.opts[item.correct])}`;
+        const borderCol = u === null ? '#94a3b8' : (isRight ? '#10b981' : '#dc2626');
+        const bgCol = u === null ? '#f8fafc' : (isRight ? '#ecfdf5' : '#fef2f2');
+        const badge = u === null ? '⬜ Не отвечено' : (isRight ? '✅ Верно' : '❌ Ошибка');
+
+        return `
+          <div style="border:1px solid ${borderCol}; border-left:5px solid ${borderCol}; background:${bgCol}; border-radius:10px; padding:12px 14px; margin-bottom:10px;">
+            <div style="font-weight:700; margin-bottom:6px;">${escapeHtml(d.q)}</div>
+            <div style="font-size:0.92rem;"><strong>${currentLang === 'ru' ? 'Ответ студента' : 'Студент жауабы'}:</strong> ${uStr} <strong>(${badge})</strong></div>
+            <div style="font-size:0.92rem; color:#047857;"><strong>${currentLang === 'ru' ? 'Правильный ответ' : 'Дұрыс жауап'}:</strong> ${cStr}</div>
+            <div style="font-size:0.88rem; color:#334155; margin-top:4px;"><strong>${currentLang === 'ru' ? 'Разбор' : 'Талдау'}:</strong> ${escapeHtml(d.expl)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function copyReportText() {
+      const name = document.getElementById('stu-name').value.trim() || '—';
+      const group = document.getElementById('stu-group').value.trim() || '—';
+      const date = document.getElementById('stu-date').value || '—';
+      const ans35 = document.getElementById('ans-p35').value.trim() || '—';
+      const ans36 = document.getElementById('ans-p36').value.trim() || '—';
+      const r35 = document.getElementById('rep-q35').textContent;
+      const r36 = document.getElementById('rep-q36').textContent;
+      const rq = document.getElementById('rep-quiz').textContent;
+
+      const txt = `СПО • ИТОГОВЫЙ ОТЧЕТ ПО ЛАБОРАТОРНОЙ РАБОТЕ 35–36
+================================================
+Студент: ${name} | Группа: ${group} | Дата: ${date}
+Квест 35 (Киберзащита): ${r35} | Квест 36 (HelpDesk): ${r36}
+Блиц-тест / XP / Жизни: ${rq}
+
+ЗАДАНИЕ 35 (Памятка: 5 признаков фишинга и вредоносных программ):
+${ans35}
+
+ЗАДАНИЕ 36 (Отчёт по кейсу HelpDesk и опись портфолио):
+${ans36}
+
+================================================
+РАЗБОР ОТВЕТОВ НА БЛИЦ-ТЕСТ (10 ВОПРОСОВ):
+================================================
+${buildQuizBreakdownText()}`;
+      copyText(txt);
+    }
+
+    function downloadReportHtml() {
+      const rawName = document.getElementById('stu-name').value.trim();
+      const name = escapeHtml(rawName || '—');
+      const group = escapeHtml(document.getElementById('stu-group').value.trim() || '—');
+      const date = escapeHtml(document.getElementById('stu-date').value || '—');
+      const ans35 = escapeHtml(document.getElementById('ans-p35').value.trim() || '—').replace(/\n/g, '<br>');
+      const ans36 = escapeHtml(document.getElementById('ans-p36').value.trim() || '—').replace(/\n/g, '<br>');
+      const r35 = escapeHtml(document.getElementById('rep-q35').textContent);
+      const r36 = escapeHtml(document.getElementById('rep-q36').textContent);
+      const rq = escapeHtml(document.getElementById('rep-quiz').textContent);
+      const surname = (rawName.split(/\s+/)[0] || 'student').toLowerCase().replace(/[^a-zа-яё0-9_-]/gi, '');
+
+      const html = `<!DOCTYPE html>
+<html lang="${currentLang === 'kz' ? 'kk' : 'ru'}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Отчет СПО 35–36 — ${name}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; max-width: 860px; margin: 24px auto; padding: 0 16px; line-height: 1.6; }
+  h1 { color: #0d9488; border-bottom: 2px solid #0d9488; padding-bottom: 8px; }
+  h2 { color: #0284c7; margin-top: 24px; }
+  .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <h1>Итоговый отчет по лабораторной работе 35–36 (СПО: Киберзащита и HelpDesk)</h1>
+  <div class="box">
+    <strong>Студент:</strong> ${name} &nbsp;|&nbsp; <strong>Группа:</strong> ${group} &nbsp;|&nbsp; <strong>Дата:</strong> ${date}
+  </div>
+  <div class="grid">
+    <div class="box" style="margin:0;"><strong>Квест 35 (Киберзащита):</strong><br>${r35}</div>
+    <div class="box" style="margin:0;"><strong>Квест 36 (HelpDesk):</strong><br>${r36}</div>
+    <div class="box" style="margin:0;"><strong>Тест / XP / Жизни:</strong><br>${rq}</div>
+  </div>
+  <div class="box"><h3>Задание 35 (Памятка: 5 признаков фишинга и вредоносных программ)</h3><div>${ans35}</div></div>
+  <div class="box"><h3>Задание 36 (Кейс HelpDesk и опись портфолио оператора ПО)</h3><div>${ans36}</div></div>
+  <h2>Разбор ответов на блиц-тест (10 вопросов)</h2>
+  ${buildQuizBreakdownHtml()}
+</body>
+</html>`;
+
+      triggerDownload(html, `report_spo_35_36_${surname || 'student'}.html`);
+      showToast(I18N[currentLang].toastRepSaved);
+    }
+
+    function downloadPortalHtml() {
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll('script').forEach(s => { if (s.id !== 'spo-main-script' && s.id !== 'spo-theme-init') s.remove(); });
+      const toastEl = clone.querySelector('#toast');
+      if (toastEl) { toastEl.classList.remove('show'); toastEl.textContent = ''; }
+      triggerDownload('<!DOCTYPE html>\n' + clone.outerHTML, 'spo_lab_35_36.html');
+      showToast(I18N[currentLang].toastPortalSaved);
+    }
+
+    function triggerDownload(content, filename) {
+      const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function switchTab(num) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`tab-${num}`).classList.add('active');
+      document.querySelector(`.tab-btn[data-tab="${num}"]`).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function applyTheme(theme) {
+      currentTheme = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      document.getElementById('btn-theme').textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+      try { localStorage.setItem(KEY_THEME, currentTheme); } catch (e) {}
+    }
+
+    function toggleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+
+    function setLang(lang) {
+      currentLang = lang === 'kz' ? 'kz' : 'ru';
+      document.documentElement.lang = currentLang === 'kz' ? 'kk' : 'ru';
+      document.getElementById('btn-lang-ru').classList.toggle('active', currentLang === 'ru');
+      document.getElementById('btn-lang-kz').classList.toggle('active', currentLang === 'kz');
+      try { localStorage.setItem(KEY_LANG, currentLang); } catch (e) {}
+
+      const dict = I18N[currentLang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (dict[k] !== undefined) el.textContent = dict[k];
+      });
+
+      renderTablesAndCli();
+      renderTfCards();
+      renderQuests();
+      renderQuiz();
+      updateHudAndReport();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTheme(currentTheme);
+      loadReportFields();
+      setLang(currentLang);
+    });
+  </script>
+</body>
+</html>

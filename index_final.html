@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>СПО • Системное программное обеспечение (3 курс)</title>
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('spo_portal_theme');
+                if (savedTheme === 'light') {
+                    document.documentElement.classList.remove('dark');
+                } else {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <style>
+        :root {
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-subtle: #f1f5f9;
+            --bg-header: rgba(255, 255, 255, 0.96);
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --accent: #0284c7;
+            --accent-hover: #0369a1;
+            --accent-soft: #e0f2fe;
+            --accent-text: #0369a1;
+            --teal: #0d9488;
+            --teal-soft: #ccfbf1;
+            --teal-text: #0f766e;
+            --emerald-soft: #ecfdf5;
+            --emerald-text: #047857;
+            --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+            --shadow-hover: 0 12px 28px rgba(2, 132, 199, 0.16);
+            --radius: 16px;
+            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        html.dark {
+            --bg-body: #020617;
+            --bg-card: #0f172a;
+            --bg-subtle: #1e293b;
+            --bg-header: rgba(15, 23, 42, 0.95);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #1e293b;
+            --border-strong: #334155;
+            --accent: #0ea5e9;
+            --accent-hover: #38bdf8;
+            --accent-soft: rgba(14, 165, 233, 0.16);
+            --accent-text: #7dd3fc;
+            --teal: #14b8a6;
+            --teal-soft: rgba(20, 184, 166, 0.16);
+            --teal-text: #5eead4;
+            --emerald-soft: rgba(16, 185, 129, 0.14);
+            --emerald-text: #34d399;
+            --shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+            --shadow-hover: 0 14px 34px rgba(14, 165, 233, 0.22);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        button, input, select, textarea { font-family: inherit; }
+        :focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+        body {
+            font-family: var(--font-sans);
+            background: var(--bg-body);
+            color: var(--text-main);
+            line-height: 1.55;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: background 0.2s ease, color 0.2s ease;
+            overflow-wrap: anywhere;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 0 16px;
+        }
+
+        .icon {
+            width: 18px;
+            height: 18px;
+            display: inline-block;
+            vertical-align: middle;
+            flex-shrink: 0;
+        }
+
+        #main-header {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: var(--bg-header);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-inner {
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .brand-logo {
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
+            flex-shrink: 0;
+            background: linear-gradient(135deg, #0284c7, #0d9488, #10b981);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.28);
+        }
+
+        .brand-text { min-width: 0; }
+        .brand-kicker {
+            font-size: 0.75rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--teal-text);
+        }
+        .brand-title {
+            font-size: 1.12rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.25;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 0 14px;
+            min-height: 42px;
+            border-radius: 11px;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: 0.15s ease;
+            color: var(--text-main);
+            background: var(--bg-subtle);
+            user-select: none;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary {
+            background: var(--accent);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+        }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-outline {
+            background: var(--bg-subtle);
+            border-color: var(--border-strong);
+            color: var(--text-main);
+        }
+        .btn-outline:hover { border-color: var(--accent); }
+        .btn-icon { width: 42px; height: 42px; padding: 0; font-size: 1.0625rem; }
+
+        .lang-switch {
+            display: inline-flex;
+            align-items: center;
+            background: var(--bg-subtle);
+            padding: 3px;
+            min-height: 42px;
+            border-radius: 11px;
+            border: 1px solid var(--border-strong);
+        }
+
+        .lang-btn {
+            padding: 0 12px;
+            height: 34px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.15s ease;
+        }
+        .lang-btn.active { background: var(--accent); color: #ffffff; }
+
+        @media (max-width: 768px) {
+            #main-header { position: static !important; }
+            .header-inner {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 12px;
+                padding: 12px 14px;
+            }
+            .brand-logo { width: 40px; height: 40px; }
+            .brand-title { font-size: 1.02rem; }
+            .header-controls { width: 100%; justify-content: space-between; }
+            .header-controls .btn-download { flex: 1; }
+        }
+
+        main { flex: 1; padding: 28px 16px 56px; }
+
+        .hero {
+            padding: 28px 24px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--accent-soft), var(--teal-soft));
+            border: 1px solid rgba(14, 165, 233, 0.28);
+            margin-bottom: 28px;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--emerald-soft);
+            color: var(--emerald-text);
+            border: 1px solid rgba(16, 185, 129, 0.32);
+            margin-bottom: 12px;
+        }
+
+        .hero h2 {
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            line-height: 1.22;
+            margin-bottom: 10px;
+        }
+
+        .hero p { font-size: 0.96rem; color: var(--text-muted); max-width: 740px; }
+
+        .hero-note {
+            margin-top: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            background: var(--bg-card);
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border-strong);
+        }
+
+        .section-heading {
+            font-size: 0.85rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        @media (max-width: 960px) {
+            .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 640px) {
+            .cards-grid { grid-template-columns: 1fr; }
+            .hero { padding: 20px 16px; }
+            .hero h2 { font-size: 1.38rem; }
+        }
+
+        .lab-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 22px;
+            border-radius: var(--radius);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            text-decoration: none;
+            color: inherit;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        a.lab-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .pair-badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--teal-soft);
+            color: var(--teal-text);
+            border: 1px solid rgba(20, 184, 166, 0.32);
+        }
+
+        .card-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            background: var(--accent-soft);
+            color: var(--accent-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .lab-card h3 {
+            font-size: 1.12rem;
+            font-weight: 800;
+            line-height: 1.32;
+            margin-bottom: 8px;
+        }
+
+        .lab-card p { font-size: 0.88rem; color: var(--text-muted); line-height: 1.55; }
+
+        article.lab-card .card-cta { background: var(--bg-subtle); color: var(--text-muted); }
+
+        .card-cta {
+            margin-top: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 42px;
+            padding: 10px 14px;
+            border-radius: 11px;
+            background: var(--accent-soft);
+            color: var(--accent-text);
+            font-size: 0.8438rem;
+            font-weight: 700;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        a.lab-card:hover .card-cta { background: var(--accent); color: #ffffff; }
+
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 20px 16px;
+            text-align: center;
+            font-size: 0.7812rem;
+            color: var(--text-muted);
+        }
+
+        .footer-sub {
+            margin-top: 6px;
+            font-size: 0.75rem;
+            color: var(--teal-text);
+            font-weight: 600;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 60;
+            background: var(--accent);
+            color: #ffffff;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: 0.25s ease;
+            pointer-events: none;
+            max-width: 90vw;
+        }
+        #toast.show { transform: translateY(0); opacity: 1; }
+    </style>
+</head>
+<body>
+    <div id="toast" role="status" aria-live="polite">Готово!</div>
+
+    <header id="main-header">
+        <div class="container header-inner">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg class="icon" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                        <rect x="9" y="9" width="6" height="6"></rect>
+                        <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <div class="brand-kicker" data-ru="СПО • 3 курс" data-kz="ЖПҚЕ • 3-курс">СПО • 3 курс</div>
+                    <h1 class="brand-title" data-ru="Системное программное обеспечение" data-kz="Жүйелік программалық қамтамасыз ету">Системное программное обеспечение</h1>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <button type="button" class="btn btn-primary btn-download" onclick="downloadIndexHtml()">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span data-ru="Скачать .html" data-kz="Жүктеу .html">Скачать .html</span>
+                </button>
+
+                <div class="lang-switch" role="group" aria-label="Выбор языка">
+                    <button type="button" id="lang-btn-ru" class="lang-btn active" onclick="setLanguage('ru')">RU</button>
+                    <button type="button" id="lang-btn-kz" class="lang-btn" onclick="setLanguage('kz')">KZ</button>
+                </div>
+
+                <button type="button" id="theme-btn" class="btn btn-outline btn-icon" onclick="toggleTheme()" title="Сменить тему / Тақырыпты ауыстыру" aria-label="Сменить тему">☀️</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <div class="hero-badge">
+                <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span data-ru="Интерактивный практикум • 3 курс" data-kz="Интерактивті практикум • 3-курс">Интерактивный практикум • 3 курс</span>
+            </div>
+            <h2 data-ru="Выберите лабораторную работу" data-kz="Зертханалық жұмысты таңдаңыз">Выберите лабораторную работу</h2>
+            <p data-ru="Откройте нужную пару ниже. Внутри каждой лабораторной работы собраны полная лекция, интерактивные симуляторы системных утилит, итоговый тест и конструктор отчёта." data-kz="Төменнен қажетті жұпты ашыңыз. Әр зертханалық жұмыстың ішінде толық дәріс, жүйелік утилиталардың интерактивті симуляторлары, қорытынды тест және есеп конструкторы бар.">Откройте нужную пару ниже. Внутри каждой лабораторной работы собраны полная лекция, интерактивные симуляторы системных утилит, итоговый тест и конструктор отчёта.</p>
+            <div class="hero-note">
+                <svg class="icon" style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                    <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+                <span data-ru="Все работы адаптированы для iPhone (Safari), Android (Chrome) и ПК." data-kz="Барлық жұмыстар iPhone (Safari), Android (Chrome) және ДК үшін бейімделген.">Все работы адаптированы для iPhone (Safari), Android (Chrome) и ПК.</span>
+            </div>
+        </section>
+
+        <div class="section-heading" data-ru="Лабораторные работы" data-kz="Зертханалық жұмыстар">Лабораторные работы</div>
+
+        <section class="cards-grid" aria-label="Список лабораторных работ по СПО">
+            <!-- Пары 3-4 -->
+            <article class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 3–4" data-kz="3–4 жұптар">Пары 3–4</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                                <polyline points="2 17 12 22 22 17"></polyline>
+                                <polyline points="2 12 12 17 22 12"></polyline>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Архитектура ОС, ядро и управление ресурсами" data-kz="ОЖ архитектурасы, ядро және ресурстарды басқару">Архитектура ОС, ядро и управление ресурсами</h3>
+                    <p data-ru="Структура операционных систем, режимы ядра и пользователя, процессы, службы и базовые системные утилиты." data-kz="Операциялық жүйелер құрылымы, ядро мен пайдаланушы режимдері, процестер, қызметтер және базалық утилиталар.">Структура операционных систем, режимы ядра и пользователя, процессы, службы и базовые системные утилиты.</p>
+                </div>
+                <span class="card-cta" data-ru="Пока недоступна" data-kz="Әзірге қолжетімсіз">Пока недоступна</span>
+            </article>
+
+            <!-- Пары 5-6 -->
+            <a href="spo_lab_5_6.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 5–6" data-kz="5–6 жұптар">Пары 5–6</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                                <rect x="9" y="9" width="6" height="6"></rect>
+                                <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="BIOS/UEFI, POST, MBR/GPT и загрузчики ОС" data-kz="BIOS/UEFI, POST, MBR/GPT және ОЖ жүктеушілері">BIOS/UEFI, POST, MBR/GPT и загрузчики ОС</h3>
+                    <p data-ru="Этапы старта ПК, звуковой диагност POST (AMI/Award), EZ Debug LED, Windows Boot Manager, GRUB2 и инспектор bcdedit." data-kz="ДК іске қосылу кезеңдері, POST дыбыстық диагносты, EZ Debug LED, Windows Boot Manager, GRUB2 және bcdedit инспекторы.">Этапы старта ПК, звуковой диагност POST (AMI/Award), EZ Debug LED, Windows Boot Manager, GRUB2 и инспектор bcdedit.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 7-8 -->
+            <a href="spo_lab_7_8.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 7–8" data-kz="7–8 жұптар">Пары 7–8</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Инспекция системы (msinfo32, dxdiag) и автозагрузка" data-kz="Жүйені тексеру (msinfo32, dxdiag) және автожүктелу">Инспекция системы (msinfo32, dxdiag) и автозагрузка</h3>
+                    <p data-ru="Анализ дампов .nfo и конфликтов ресурсов, ускорение холодного старта, ревизия автозагрузки в Sysinternals Autoruns." data-kz=".nfo есептері мен ресурс қақтығыстарын талдау, суық іске қосуды жылдамдату, Sysinternals Autoruns ревизиясы.">Анализ дампов .nfo и конфликтов ресурсов, ускорение холодного старта, ревизия автозагрузки в Sysinternals Autoruns.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 9-10 -->
+            <a href="spo_lab_9_10.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 9–10" data-kz="9–10 жұптар">Пары 9–10</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Диспетчер устройств, драйверы и анатомия процессов" data-kz="Құрылғылар диспетчері, драйверлер және процестер анатомиясы">Диспетчер устройств, драйверы и анатомия процессов</h3>
+                    <p data-ru="Диагностика кодов 10, 28, 43, откат и бэкап драйверов (pnputil), кванты ЦП, потоки и дерево PID в Process Explorer." data-kz="10, 28, 43 кодтарын диагностикалау, драйверлерді кері қайтару (pnputil), ЦП кванттары және Process Explorer-дегі PID ағашы.">Диагностика кодов 10, 28, 43, откат и бэкап драйверов (pnputil), кванты ЦП, потоки и дерево PID в Process Explorer.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 11-12 -->
+            <a href="spo_lab_11_12.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 11–12" data-kz="11–12 жұптар">Пары 11–12</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                                <line x1="8" y1="21" x2="16" y2="21"></line>
+                                <line x1="12" y1="17" x2="12" y2="21"></line>
+                                <polyline points="6 10 9 10 11 7 13 13 15 10 18 10"></polyline>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Расследования в Диспетчере задач, resmon и perfmon" data-kz="Тапсырмалар диспетчеріндегі тексерулер, resmon және perfmon">Расследования в Диспетчере задач, resmon и perfmon</h3>
+                    <p data-ru="Поиск скрытого майнера и утечек ОЗУ, Wait Chain, разблокировка файлов через Associated Handles и сборщик данных perfmon." data-kz="Жасырын майнер мен ЖЖҚ ағып кетуін табу, Wait Chain, Associated Handles арқылы файлды босату және perfmon деректер жинағышы.">Поиск скрытого майнера и утечек ОЗУ, Wait Chain, разблокировка файлов через Associated Handles и сборщик данных perfmon.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+            <!-- Пары 13-14 -->
+            <a href="spo_lab_13_14.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 13–14" data-kz="13–14 жұптар">Пары 13–14</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="4" y1="21" x2="4" y2="14"></line>
+                                <line x1="4" y1="10" x2="4" y2="3"></line>
+                                <line x1="12" y1="21" x2="12" y2="12"></line>
+                                <line x1="12" y1="8" x2="12" y2="3"></line>
+                                <line x1="20" y1="21" x2="20" y2="16"></line>
+                                <line x1="20" y1="12" x2="20" y2="3"></line>
+                                <line x1="1" y1="14" x2="7" y2="14"></line>
+                                <line x1="9" y1="8" x2="15" y2="8"></line>
+                                <line x1="17" y1="16" x2="23" y2="16"></line>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Приоритеты ЦП (Affinity) и фоновые службы ОС" data-kz="ЦП басымдықтары (Affinity) және ОЖ фондық қызметтері">Приоритеты ЦП (Affinity) и фоновые службы ОС</h3>
+                    <p data-ru="Управление приоритетами процессов и привязка к ядрам ЦП, оснастка services.msc, зависимости, очистка Spooler и systemd." data-kz="Процестер басымдығы мен ЦП ядроларына байлау, services.msc, тәуелділіктер, Spooler тазарту және systemd.">Управление приоритетами процессов и привязка к ядрам ЦП, оснастка services.msc, зависимости, очистка Spooler и systemd.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 15-16 -->
+            <a href="spo_lab_15_16.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 15–16" data-kz="15–16 жұптар">Пары 15–16</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Виртуальная память (Pagefile) и Управление дисками" data-kz="Виртуалды жад (Pagefile) және Дискілерді басқару">Виртуальная память (Pagefile) и Управление дисками</h3>
+                    <p data-ru="Расчёт pagefile.sys и коммита памяти, сравнение HDD/SSD/NVMe, разметка GPT, Shrink/Extend в diskmgmt.msc и diskpart." data-kz="pagefile.sys пен жад коммитін есептеу, HDD/SSD/NVMe салыстыру, GPT, diskmgmt.msc-де Shrink/Extend және diskpart.">Расчёт pagefile.sys и коммита памяти, сравнение HDD/SSD/NVMe, разметка GPT, Shrink/Extend в diskmgmt.msc и diskpart.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 17-18 -->
+            <a href="spo_lab_17_18.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 17–18" data-kz="17–18 жұптар">Пары 17–18</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Файловые системы (FAT32/NTFS/ext4) и Права доступа" data-kz="Файлдық жүйелер (FAT32/NTFS/ext4) және Қолжетімділік құқықтары">Файловые системы (FAT32/NTFS/ext4) и Права доступа</h3>
+                    <p data-ru="Лимит 4 ГБ, конвертация convert без потери данных, кластеры, права NTFS (Deny > Allow), наследование и квоты." data-kz="4 ГБ шегі, дерек жоғалтпай convert, кластерлер, NTFS құқықтары (Deny > Allow), мұрагерлік және квоталау.">Лимит 4 ГБ, конвертация convert без потери данных, кластеры, права NTFS (Deny > Allow), наследование и квоты.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 19-20 -->
+            <a href="spo_lab_19_20.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 19–20" data-kz="19–20 жұптар">Пары 19–20</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="S.M.A.R.T., TRIM, chkdsk и Очистка диска (WizTree)" data-kz="S.M.A.R.T., TRIM, chkdsk және Дискіні тазарту (WizTree)">S.M.A.R.T., TRIM, chkdsk и Очистка диска (WizTree)</h3>
+                    <p data-ru="Чтение атрибутов 05/C5/C6 и TBW в CrystalDiskInfo, профилактика SSD, аудит карты диска WizTree, cleanmgr и DISM." data-kz="CrystalDiskInfo-да 05/C5/C6 және TBW оқу, SSD профилактикасы, WizTree картасы, cleanmgr және DISM.">Чтение атрибутов 05/C5/C6 и TBW в CrystalDiskInfo, профилактика SSD, аудит карты диска WizTree, cleanmgr и DISM.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 21-23 -->
+            <a href="spo_lab_21_22_23.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 21–23" data-kz="21–23 жұптар">Пары 21–23</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="4 17 10 11 4 5"></polyline>
+                                <line x1="12" y1="19" x2="20" y2="19"></line>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="CMD, Сетевая диагностика и Windows PowerShell" data-kz="CMD, Желілік диагностика және Windows PowerShell">CMD, Сетевая диагностика и Windows PowerShell</h3>
+                    <p data-ru="Базовые команды CMD (robocopy, >, >>), ping/tracert/netstat/taskkill и объектный конвейер PowerShell (Where-Object, Export-Csv)." data-kz="CMD командалары (robocopy, >, >>), ping/tracert/netstat/taskkill және PowerShell конвейері (Where-Object, Export-Csv).">Базовые команды CMD (robocopy, >, >>), ping/tracert/netstat/taskkill и объектный конвейер PowerShell (Where-Object, Export-Csv).</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 24-26 -->
+            <a href="spo_lab_24_25_26.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 24–26" data-kz="24–26 жұптар">Пары 24–26</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <polyline points="12 6 12 12 16 14"></polyline>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Linux Bash, Скрипты (.bat/.ps1) и Планировщик заданий" data-kz="Linux Bash, Скрипттер (.bat/.ps1) және Жоспарлаушы">Linux Bash, Скрипты (.bat/.ps1) и Планировщик заданий</h3>
+                    <p data-ru="Терминал Linux (grep, chmod, apt), автоматизация бэкапа и очистки в скриптах, триггеры и коды 0x0 в taskschd.msc." data-kz="Linux терминалы (grep, chmod, apt), бэкап және тазарту скрипттері, taskschd.msc триггерлері мен 0x0 кодтары.">Терминал Linux (grep, chmod, apt), автоматизация бэкапа и очистки в скриптах, триггеры и коды 0x0 в taskschd.msc.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 27-29 -->
+            <a href="spo_lab_27_28_29.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 27–29" data-kz="27–29 жұптар">Пары 27–29</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Виртуализация, VirtualBox (ISO) и Сеть ВМ" data-kz="Виртуализация, VirtualBox (ISO) және ВМ желісі">Виртуализация, VirtualBox (ISO) и Сеть ВМ</h3>
+                    <p data-ru="Гипервизоры Type 1/2, Intel VT-x/AMD-V, диски VDI, Rufus/Ventoy, Guest Additions, общие папки и режимы NAT/Bridged/Internal." data-kz="Type 1/2 гипервизорлары, VT-x/AMD-V, VDI дискілері, Rufus/Ventoy, Guest Additions және NAT/Bridged/Internal желісі.">Гипервизоры Type 1/2, Intel VT-x/AMD-V, диски VDI, Rufus/Ventoy, Guest Additions, общие папки и режимы NAT/Bridged/Internal.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 30-31 -->
+            <a href="spo_lab_30_31.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 30–31" data-kz="30–31 жұптар">Пары 30–31</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                                <polyline points="7 3 7 8 15 8"></polyline>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Снимки (Snapshots), Клонирование и Правило 3-2-1" data-kz="Күй суреттері (Snapshots), Клондау және 3-2-1 ережесі">Снимки (Snapshots), Клонирование и Правило 3-2-1</h3>
+                    <p data-ru="Учение «Право на ошибку», откат к Snapshot, экспорт .OVA, Sysprep перед клонированием, Full/Incremental/Differential бэкап и DRP." data-kz="Snapshot-қа қайтару, .OVA экспорты, клондау алдында Sysprep, Full/Incremental/Differential бэкап және DRP.">Учение «Право на ошибку», откат к Snapshot, экспорт .OVA, Sysprep перед клонированием, Full/Incremental/Differential бэкап и DRP.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 32-34 -->
+            <a href="spo_lab_32_33_34.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 32–34" data-kz="32–34 жұптар">Пары 32–34</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Event Viewer, Реестр (regedit) и Восстановление ОС" data-kz="Event Viewer, Реестр (regedit) және ОЖ қалпына келтіру">Event Viewer, Реестр (regedit) и Восстановление ОС</h3>
+                    <p data-ru="Расследование Event ID 41/6008/1000 и perfmon /rel, кусты HKCU/HKLM и экспорт .reg, Safe Mode, rstrui, DISM и sfc /scannow." data-kz="Event ID 41/6008/1000 және perfmon /rel, HKCU/HKLM және .reg экспорты, Safe Mode, rstrui, DISM және sfc /scannow.">Расследование Event ID 41/6008/1000 и perfmon /rel, кусты HKCU/HKLM и экспорт .reg, Safe Mode, rstrui, DISM и sfc /scannow.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+
+            <!-- Пары 35-36 -->
+            <a href="spo_lab_35_36.html" target="_self" class="lab-card">
+                <div>
+                    <div class="card-top">
+                        <span class="pair-badge" data-ru="Пары 35–36 • Финал" data-kz="35–36 жұптар • Финал">Пары 35–36 • Финал</span>
+                        <span class="card-icon" aria-hidden="true">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                <polyline points="9 12 11 14 15 10"></polyline>
+                            </svg>
+                        </span>
+                    </div>
+                    <h3 data-ru="Антивирусная защита, Гигиена и Деловая игра HelpDesk" data-kz="Антивирустық қорғау, Гигиена және HelpDesk іскерлік ойыны">Антивирусная защита, Гигиена и Деловая игра HelpDesk</h3>
+                    <p data-ru="Защитник Windows, UAC, Брандмауэр wf.msc, Get-FileHash (SHA-256), ролевая игра «Аврал в HelpDesk» (SLA, KB) и портфолио." data-kz="Windows Defender, UAC, wf.msc, Get-FileHash (SHA-256), «HelpDesk авралы» ойыны (SLA, KB) және қорытынды портфолио.">Защитник Windows, UAC, Брандмауэр wf.msc, Get-FileHash (SHA-256), ролевая игра «Аврал в HelpDesk» (SLA, KB) и портфолио.</p>
+                </div>
+                <span class="card-cta" data-ru="Открыть лабораторную →" data-kz="Зертханалықты ашу →">Открыть лабораторную →</span>
+            </a>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <div data-ru="Дисциплина «Системное программное обеспечение» • 3 курс • RU / KZ" data-kz="«Жүйелік программалық қамтамасыз ету» пәні • 3-курс • RU / KZ">Дисциплина «Системное программное обеспечение» • 3 курс • RU / KZ</div>
+            <div class="footer-sub" data-ru="Все лабораторные работы открываются напрямую без авторизации" data-kz="Барлық зертханалық жұмыстар авторизациясыз тікелей ашылады">Все лабораторные работы открываются напрямую без авторизации</div>
+        </div>
+    </footer>
+
+    <script>
+        let currentLang = 'ru';
+
+        function setLanguage(lang) {
+            currentLang = lang === 'kz' ? 'kz' : 'ru';
+            try { localStorage.setItem('spo_portal_lang', currentLang); } catch (e) {}
+
+            document.querySelectorAll('[data-ru][data-kz]').forEach(function (el) {
+                el.textContent = currentLang === 'kz' ? el.getAttribute('data-kz') : el.getAttribute('data-ru');
+            });
+
+            document.getElementById('lang-btn-ru').classList.toggle('active', currentLang === 'ru');
+            document.getElementById('lang-btn-kz').classList.toggle('active', currentLang === 'kz');
+            document.documentElement.lang = currentLang === 'kz' ? 'kk' : 'ru';
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const btn = document.getElementById('theme-btn');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                btn.textContent = '🌙';
+                try { localStorage.setItem('spo_portal_theme', 'light'); } catch (e) {}
+            } else {
+                html.classList.add('dark');
+                btn.textContent = '☀️';
+                try { localStorage.setItem('spo_portal_theme', 'dark'); } catch (e) {}
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(function () { t.classList.remove('show'); }, 2400);
+        }
+
+        function downloadIndexHtml() {
+            const clone = document.documentElement.cloneNode(true);
+            clone.querySelectorAll('[data-bard-client-injected]').forEach(function (el) {
+                el.remove();
+            });
+            const htmlContent = '<!DOCTYPE html>\n' + clone.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(currentLang === 'kz' ? 'index.html жүктелді!' : 'Файл index.html скачан!');
+        }
+
+        (function init() {
+            let theme = 'dark';
+            let lang = 'ru';
+            try {
+                theme = localStorage.getItem('spo_portal_theme') || 'dark';
+                lang = localStorage.getItem('spo_portal_lang') || 'ru';
+            } catch (e) {}
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+            document.getElementById('theme-btn').textContent = theme === 'dark' ? '☀️' : '🌙';
+            setLanguage(lang);
+        })();
+    </script>
+</body>
+</html>
